@@ -1,0 +1,5 @@
+image_id,group_id,filepath,true_label,generator,degradation,split,format,width,height
+img_0001,grp_0001,real/nature_001.jpg,0,real,original,val,jpg,512,512
+img_0002,grp_0001,real/nature_001_q70.jpg,0,real,jpeg_70,val,jpg,512,512
+img_0003,grp_0002,sd_v14/fake_001.png,1,stable_diffusion_v1_4,original,val,png,512,512
+img_0004,grp_0003,midjourney/fake_002.png,1,midjourney,original,test,png,1024,1024
