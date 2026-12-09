@@ -4,10 +4,10 @@ scamcure
 
 **Cấu trúc thư mục**
 contracts.py: Hợp đồng dùng chung (BaseDetector, PredictionResult, MANIFEST_COLUMNS, load_thresholds, classify_with_uncertainty).
-configs/thresholds.json: Ngưỡng (low, high) riêng cho từng mô hình (UFD, NPR).
-detectors/: Các bộ phát hiện ảnh giả (mock_detector.py, và các detector thật trên nhánh feat/models).
-data_pipeline/: Mẫu manifest (sample_manifest.csv) và các tiện ích xử lý dữ liệu.
-evaluation/: Chọn ngưỡng trên tập val và đánh giá trên tập test.
+- configs/thresholds.json: Ngưỡng (low, high) riêng cho từng mô hình (UFD, NPR).
+- detectors/: Các bộ phát hiện ảnh giả (mock_detector.py, và các detector thật trên nhánh feat/models).
+- data_pipeline/: Mẫu manifest (sample_manifest.csv) và các tiện ích xử lý dữ liệu.
+- evaluation/: Chọn ngưỡng trên tập val và đánh giá trên tập test.
 
 **Quy ước kỹ thuật**
 Nhãn điểm đầu ra: PredictionResult dùng trường score (Điểm nghi ngờ), không ghi là xác suất nếu chưa kiểm tra calibration trên tập validation.
