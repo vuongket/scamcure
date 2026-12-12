@@ -1,4 +1,4 @@
-"""Ứng dụng web Gradio — Dự án `scamcure` (Giai đoạn 1 — MVP).
+"""Ứng dụng web Gradio — Dự án `scamcure` (Mốc 1 — Tích hợp `UFDDetector`).
 
 Tính năng bản đầu tiên (bám sát hợp đồng `contracts.py` và góp ý của mentor):
 1. Kiểm tra 1 ảnh: hiển thị "Điểm nghi ngờ" (`score`), kết luận 3 mức, `latency_ms`,
@@ -7,8 +7,8 @@ Tính năng bản đầu tiên (bám sát hợp đồng `contracts.py` và góp 
 3. So sánh Trước / Sau biến đổi: áp dụng nén JPEG và/hoặc resize ngay trên giao diện
    để kiểm tra độ ổn định của điểm nghi ngờ và kết luận.
 
-Lưu ý: Giai đoạn 1 khởi tạo tạm `MockDetector(model_name="UFD")`. Khi ghép Mốc 1 với
-Thành viên A, chỉ cần đổi hàm `build_detector()` sang `UFDDetector`.
+Mặc định ứng dụng khởi tạo mô hình thật `UFDDetector` (`CLIP:ViT-L/14` đóng băng +
+`fc_weights.pth`). Có thể truyền `--model mock` khi cần kiểm thử nhanh giao diện.
 """
 
 from __future__ import annotations
@@ -51,12 +51,24 @@ COMPARE_TABLE_HEADERS = [
 ]
 
 
-def build_detector() -> BaseDetector:
+def build_detector(
+    model_choice: str = "ufd",
+    weights_path: str | Path | None = None,
+    device: str | None = None,
+) -> BaseDetector:
     """Khởi tạo detector mặc định cho giao diện.
 
-    Mốc 1: Thay dòng dưới bằng `UFDDetector(...)` sau khi merge nhánh `feat/models`.
+    Mặc định nạp mô hình thật `UFDDetector` (`CLIP:ViT-L/14` đóng băng + `fc_weights.pth`).
+    Truyền `model_choice="mock"` nếu muốn chạy thử giao diện không cần GPU/CLIP.
     """
-    return MockDetector(model_name="UFD")
+    choice = model_choice.strip().lower()
+    if choice == "mock":
+        return MockDetector(model_name="UFD")
+    if choice == "ufd":
+        from detectors.ufd_detector import UFDDetector
+
+        return UFDDetector(weights_path=weights_path, device=device, auto_download=True)
+    raise ValueError(f"Mô hình không hợp lệ: '{model_choice}' (chọn 'ufd' hoặc 'mock').")
 
 
 def get_model_thresholds(
@@ -305,12 +317,19 @@ def build_demo(detector: BaseDetector | None = None):
     import gradio as gr
 
     active_detector = detector if detector is not None else build_detector()
+    if isinstance(active_detector, MockDetector):
+        backend_desc = "*(Chế độ kiểm thử giao diện `MockDetector` — điểm sinh ngẫu nhiên)*"
+    else:
+        dev_label = getattr(active_detector, "device", "cpu")
+        backend_desc = (
+            f"*(Mô hình thật `UniversalFakeDetect`: `CLIP:ViT-L/14` đóng băng + "
+            f"`fc_weights.pth` | thiết bị: `{dev_label}`)*"
+        )
 
     with gr.Blocks(title="ScamCure — Phát hiện ảnh AI & Deepfake") as demo:
         gr.Markdown(
             "# ScamCure — Phát Hiện Ảnh AI & Deepfake\n"
-            f"Mô hình đang chạy: **`{active_detector.name}`** "
-            "*(Bản MVP dùng `MockDetector` trước khi ghép `UFDDetector` ở Mốc 1)*.\n\n"
+            f"Mô hình đang chạy: **`{active_detector.name}`** {backend_desc}.\n\n"
             "> **Lưu ý:** Con số đầu ra là **Điểm nghi ngờ** (`score`), "
             "**không phải xác suất** ảnh giả đã hiệu chỉnh. Các trường hợp nằm giữa ngưỡng "
             "`low` và `high` được trả về nhãn **Chưa đủ cơ sở kết luận**."
@@ -418,6 +437,24 @@ def build_demo(detector: BaseDetector | None = None):
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Chạy giao diện web Gradio cho ScamCure.")
     parser.add_argument(
+        "--model",
+        choices=("ufd", "mock"),
+        default="ufd",
+        help="Chọn bộ phát hiện: 'ufd' (UniversalFakeDetect thật) hoặc 'mock' (mặc định: ufd).",
+    )
+    parser.add_argument(
+        "--weights-path",
+        type=Path,
+        default=None,
+        help="Đường dẫn tùy chọn tới `fc_weights.pth` (bỏ trống sẽ tự tải/đọc từ Drive hoặc weights/).",
+    )
+    parser.add_argument(
+        "--device",
+        type=str,
+        default="auto",
+        help="Thiết bị suy luận: auto, cuda, hoặc cpu (mặc định: auto).",
+    )
+    parser.add_argument(
         "--share",
         action="store_true",
         help="Tạo link public Gradio (dùng khi chạy trên Google Colab).",
@@ -430,7 +467,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    demo = build_demo()
+    detector = build_detector(
+        model_choice=args.model,
+        weights_path=args.weights_path,
+        device=args.device,
+    )
+    demo = build_demo(detector=detector)
     demo.launch(server_port=args.port, share=args.share)
 
 
