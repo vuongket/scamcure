@@ -52,13 +52,9 @@ def create_detector(
         return UFDDetector(weights_path=weights_path, device=device, auto_download=True)
 
     if choice == "npr":
-        try:
-            from detectors.npr_detector import NPRDetector  # type: ignore[import-not-found]
-        except ModuleNotFoundError as exc:
-            raise NotImplementedError(
-                "Mô hình `NPRDetector` (`detectors/npr_detector.py`) sẽ được bổ sung ở Giai đoạn 2."
-            ) from exc
-        return NPRDetector(weights_path=weights_path, device=device)
+        from detectors.npr_detector import NPRDetector
+
+        return NPRDetector(weights_path=weights_path, device=device, auto_download=True)
 
     if choice in {"mock", "mock_ufd", "mock_npr"}:
         from detectors.mock_detector import MockDetector
@@ -71,6 +67,32 @@ def create_detector(
     )
 
 
+def _load_reusable_predictions(
+    csv_path: str | Path,
+    expected_model_name: str,
+) -> dict[str, dict[str, Any]]:
+    """Đọc các dòng dự đoán đã chạy trước đó (vd: `preds_ufd_v1.csv`) để tái sử dụng."""
+    path = Path(csv_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Không tìm thấy file --reuse-preds-csv: {path}")
+
+    cached: dict[str, dict[str, Any]] = {}
+    with path.open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            model_val = str(row.get("model", "")).strip()
+            if model_val != expected_model_name:
+                continue
+            img_id = str(row["image_id"]).strip()
+            cached[img_id] = {
+                "image_id": img_id,
+                "model": model_val,
+                "score": float(row["score"]),
+                "latency_ms": float(row["latency_ms"]),
+            }
+    return cached
+
+
 def run_manifest_inference(
     detector: BaseDetector,
     manifest_rows: Sequence[dict[str, Any]],
@@ -79,6 +101,7 @@ def run_manifest_inference(
     batch_size: int = 32,
     split_filter: str = "all",
     warmup_batches: int = 1,
+    reuse_preds_csv: str | Path | None = None,
 ) -> list[dict[str, Any]]:
     """Chạy `detector.predict_batch` trên danh sách dòng manifest và xuất CSV."""
     if batch_size <= 0:
@@ -95,9 +118,23 @@ def run_manifest_inference(
             f"Không có dòng manifest nào khớp với split='{split_filter}'."
         )
 
+    reused_map: dict[str, dict[str, Any]] = {}
+    if reuse_preds_csv is not None:
+        reused_map = _load_reusable_predictions(reuse_preds_csv, detector.name)
+
+    pending_rows = [
+        r for r in target_rows if str(r["image_id"]).strip() not in reused_map
+    ]
+    if reused_map:
+        reused_hit = len(target_rows) - len(pending_rows)
+        print(
+            f"[INFO] Tái sử dụng {reused_hit}/{len(target_rows)} dự đoán có sẵn từ "
+            f"'{reuse_preds_csv}'; chỉ cần suy luận thêm {len(pending_rows)} ảnh mới."
+        )
+
     # Bỏ qua lượt chạy đầu (warm-up) bằng 1 batch thật để ổn định bộ nhớ đệm & GPU clock
-    if warmup_batches > 0:
-        warm_slice = target_rows[: min(batch_size, len(target_rows))]
+    if warmup_batches > 0 and pending_rows:
+        warm_slice = pending_rows[: min(batch_size, len(pending_rows))]
         warm_imgs: list[Image.Image] = []
         for row in warm_slice:
             img_path = root / str(row["filepath"])
@@ -110,16 +147,16 @@ def run_manifest_inference(
         from tqdm import tqdm
 
         batch_starts = tqdm(
-            range(0, len(target_rows), batch_size),
+            range(0, len(pending_rows), batch_size),
             desc=f"Infer [{detector.name}]",
             unit="batch",
         )
     except ModuleNotFoundError:
-        batch_starts = range(0, len(target_rows), batch_size)
+        batch_starts = range(0, len(pending_rows), batch_size)
 
-    output_records: list[dict[str, Any]] = []
+    computed_map: dict[str, dict[str, Any]] = dict(reused_map)
     for start_idx in batch_starts:
-        chunk = target_rows[start_idx : start_idx + batch_size]
+        chunk = pending_rows[start_idx : start_idx + batch_size]
         batch_images: list[Image.Image] = []
         for row in chunk:
             img_path = root / str(row["filepath"])
@@ -133,14 +170,17 @@ def run_manifest_inference(
             )
 
         for row, pred in zip(chunk, preds):
-            output_records.append(
-                {
-                    "image_id": str(row["image_id"]),
-                    "model": str(pred["model"]),
-                    "score": float(pred["score"]),
-                    "latency_ms": float(pred["latency_ms"]),
-                }
-            )
+            img_id = str(row["image_id"]).strip()
+            computed_map[img_id] = {
+                "image_id": img_id,
+                "model": str(pred["model"]),
+                "score": float(pred["score"]),
+                "latency_ms": float(pred["latency_ms"]),
+            }
+
+    output_records = [
+        computed_map[str(row["image_id"]).strip()] for row in target_rows
+    ]
 
     out_path = Path(output_csv)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -227,6 +267,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=1,
         help="Số batch chạy nháp bỏ qua trước khi đo latency chính thức (mặc định: 1).",
     )
+    parser.add_argument(
+        "--reuse-preds-csv",
+        type=Path,
+        default=None,
+        help=(
+            "File CSV dự đoán đã chạy trước đó (vd: preds_ufd_v1.csv) để tái sử dụng các "
+            "image_id gốc và chỉ chạy thêm các ảnh biến thể mới."
+        ),
+    )
     args = parser.parse_args(argv)
 
     rows = load_manifest(args.manifest_csv)
@@ -255,6 +304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         batch_size=args.batch_size,
         split_filter=args.split,
         warmup_batches=max(0, args.warmup_batches),
+        reuse_preds_csv=args.reuse_preds_csv,
     )
     print(_format_summary(records, args.output_csv))
     return 0
