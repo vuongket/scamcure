@@ -1,14 +1,17 @@
-"""Ứng dụng web Gradio — Dự án `scamcure` (Mốc 1 — Tích hợp `UFDDetector`).
+"""Ứng dụng web Gradio — Dự án `scamcure` (Mốc 3 Hoàn Thiện: Đối chiếu song song `UFD` vs `NPR`).
 
-Tính năng bản đầu tiên (bám sát hợp đồng `contracts.py` và góp ý của mentor):
-1. Kiểm tra 1 ảnh: hiển thị "Điểm nghi ngờ" (`score`), kết luận 3 mức, `latency_ms`,
-   và tùy chọn xem phổ tần số FFT 2D (chỉ mang tính quan sát tham khảo).
-2. Kiểm tra nhiều ảnh (Batch): chạy `predict_batch`, thống kê tổng hợp và xuất báo cáo `.csv`.
-3. So sánh Trước / Sau biến đổi: áp dụng nén JPEG và/hoặc resize ngay trên giao diện
-   để kiểm tra độ ổn định của điểm nghi ngờ và kết luận.
-
-Mặc định ứng dụng khởi tạo mô hình thật `UFDDetector` (`CLIP:ViT-L/14` đóng băng +
-`fc_weights.pth`). Có thể truyền `--model mock` khi cần kiểm thử nhanh giao diện.
+Tính năng sản phẩm hoàn chỉnh (tuân thủ `contracts.py` và kỷ luật khoa học của dự án):
+1. Kiểm tra 1 ảnh (Song song `UFD` vs `NPR`):
+   - Hiển thị riêng **Điểm nghi ngờ** (`score`, tuyệt đối không ghi là xác suất), kết luận 3 mức
+     theo ngưỡng đã khóa trên tập `val` (`configs/thresholds.json`), và `latency_ms` cho từng mô hình.
+   - Hiển thị trạng thái **Đồng thuận / Bất đồng** giữa mô hình ngữ nghĩa CLIP (`UFD`) và
+     mô hình tương quan pixel cục bộ (`NPR`), kèm tùy chọn quan sát phổ tần số FFT 2D tham khảo.
+2. Kiểm tra nhiều ảnh (Batch) & Tải báo cáo `.csv`:
+   - Chạy `predict_batch` cho cả hai mô hình, thống kê phân bố kết luận, tỷ lệ đồng thuận
+     và cho phép tải trực tiếp file báo cáo `.csv`.
+3. So sánh Trước / Sau biến đổi (Nén JPEG & Resize):
+   - Tích hợp cả nút mô phỏng nhanh (JPEG 90 / 75 / 50, Resize 50%) lẫn thanh trượt tùy chỉnh
+     bằng Pillow để quan sát trực quan độ bền của `UFD` và `NPR` trên cùng một bức ảnh.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ import io
 import tempfile
 from collections import Counter
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 from PIL import Image
@@ -33,22 +36,79 @@ from contracts import (
 )
 from detectors.mock_detector import MockDetector
 
-BATCH_TABLE_HEADERS = [
-    "Tên file",
+SINGLE_COMPARE_HEADERS = [
     "Mô hình",
     "Điểm nghi ngờ",
+    "Ngưỡng [low, high]",
     "Kết luận",
     "Thời gian xử lý (ms)",
 ]
 
-COMPARE_TABLE_HEADERS = [
-    "Phiên bản ảnh",
-    "Kích thước (px)",
-    "Mô hình",
-    "Điểm nghi ngờ",
-    "Kết luận",
-    "Thời gian xử lý (ms)",
+BATCH_DUAL_HEADERS = [
+    "Tên file",
+    "Điểm nghi ngờ (UFD)",
+    "Kết luận (UFD)",
+    "Latency UFD (ms)",
+    "Điểm nghi ngờ (NPR)",
+    "Kết luận (NPR)",
+    "Latency NPR (ms)",
+    "Đối chiếu",
 ]
+
+TRANSFORM_COMPARE_HEADERS = [
+    "Mô hình",
+    "Điểm nghi ngờ (Gốc)",
+    "Kết luận (Gốc)",
+    "Điểm nghi ngờ (Sau biến đổi)",
+    "Kết luận (Sau biến đổi)",
+    "Δ score",
+    "Độ ổn định",
+]
+
+
+def build_detectors(
+    model_choice: str = "both",
+    ufd_weights: str | Path | None = None,
+    npr_weights: str | Path | None = None,
+    device: str | None = None,
+) -> dict[str, BaseDetector]:
+    """Khởi tạo bộ phát hiện cho giao diện (`both` nạp cả `UFD` và `NPR`).
+
+    Hỗ trợ:
+    - `'both'` (mặc định Mốc 3): nạp song song `UFDDetector` và `NPRDetector`.
+    - `'ufd'` / `'npr'`: chỉ nạp 1 mô hình thật tương ứng (cột mô hình còn lại để N/A).
+    - `'mock'`: nạp cặp `MockDetector("UFD")` + `MockDetector("NPR")` để test nhanh không cần GPU.
+    """
+    choice = model_choice.strip().lower()
+    if choice == "mock":
+        return {
+            "UFD": MockDetector(model_name="UFD", seed=42),
+            "NPR": MockDetector(model_name="NPR", seed=99),
+        }
+
+    detectors: dict[str, BaseDetector] = {}
+    if choice in {"both", "ufd"}:
+        from detectors.ufd_detector import UFDDetector
+
+        detectors["UFD"] = UFDDetector(
+            weights_path=ufd_weights,
+            device=device,
+            auto_download=True,
+        )
+    if choice in {"both", "npr"}:
+        from detectors.npr_detector import NPRDetector
+
+        detectors["NPR"] = NPRDetector(
+            weights_path=npr_weights,
+            device=device,
+            auto_download=True,
+        )
+
+    if not detectors:
+        raise ValueError(
+            f"Giá trị model_choice='{model_choice}' không hợp lệ (chọn: both, ufd, npr, mock)."
+        )
+    return detectors
 
 
 def build_detector(
@@ -56,28 +116,34 @@ def build_detector(
     weights_path: str | Path | None = None,
     device: str | None = None,
 ) -> BaseDetector:
-    """Khởi tạo detector mặc định cho giao diện.
-
-    Mặc định nạp mô hình thật `UFDDetector` (`CLIP:ViT-L/14` đóng băng + `fc_weights.pth`).
-    Truyền `model_choice="mock"` nếu muốn chạy thử giao diện không cần GPU/CLIP.
-    """
+    """Hàm tương thích ngược trả về 1 `BaseDetector` đơn lẻ."""
     choice = model_choice.strip().lower()
+    if choice == "npr":
+        return build_detectors("npr", npr_weights=weights_path, device=device)["NPR"]
     if choice == "mock":
-        return MockDetector(model_name="UFD")
-    if choice == "ufd":
-        from detectors.ufd_detector import UFDDetector
-
-        return UFDDetector(weights_path=weights_path, device=device, auto_download=True)
-    raise ValueError(f"Mô hình không hợp lệ: '{model_choice}' (chọn 'ufd' hoặc 'mock').")
+        return MockDetector(model_name="UFD", seed=42)
+    return build_detectors("ufd", ufd_weights=weights_path, device=device)["UFD"]
 
 
 def get_model_thresholds(
     model_name: str,
-    thresholds: dict[str, tuple[float, float]] | None = None,
+    thresholds: Mapping[str, tuple[float, float]] | None = None,
 ) -> tuple[float, float]:
-    """Lấy cặp ngưỡng (low, high) cho `model_name` từ `configs/thresholds.json`."""
+    """Lấy cặp ngưỡng `(low, high)` đã khóa cho `model_name` từ `configs/thresholds.json`."""
     resolved = thresholds if thresholds is not None else load_thresholds()
     return resolved.get(model_name, (DEFAULT_LOW_THRESHOLD, DEFAULT_HIGH_THRESHOLD))
+
+
+def compute_consensus_label(verdicts: Mapping[str, str]) -> str:
+    """Xác định trạng thái Đồng thuận / Bất đồng giữa `UFD` và `NPR`."""
+    if "UFD" in verdicts and "NPR" in verdicts:
+        v_ufd = verdicts["UFD"]
+        v_npr = verdicts["NPR"]
+        if v_ufd == v_npr:
+            return f"Đồng thuận: {v_ufd}"
+        return f"Bất đồng (UFD: {v_ufd} | NPR: {v_npr})"
+    only_model, only_verdict = next(iter(verdicts.items()))
+    return f"{only_model}: {only_verdict}"
 
 
 def compute_fft_spectrum(image: Image.Image) -> Image.Image:
@@ -102,14 +168,16 @@ def apply_image_transform(
     jpeg_quality: int = 75,
     resize_percent: int = 100,
 ) -> tuple[Image.Image, str]:
-    """Áp dụng resize và/hoặc nén JPEG bằng Pillow để kiểm thử độ ổn định."""
+    """Áp dụng resize (chẵn pixel) và/hoặc nén JPEG bằng Pillow để mô phỏng độ bền."""
     transformed = image.convert("RGB")
     ops: list[str] = []
 
     if resize_percent < 100:
         scale = max(0.1, min(1.0, resize_percent / 100.0))
-        new_w = max(16, int(round(transformed.width * scale)))
-        new_h = max(16, int(round(transformed.height * scale)))
+        raw_w = max(16, int(round(transformed.width * scale)))
+        raw_h = max(16, int(round(transformed.height * scale)))
+        new_w = raw_w if raw_w % 2 == 0 else raw_w + 1
+        new_h = raw_h if raw_h % 2 == 0 else raw_h + 1
         transformed = transformed.resize((new_w, new_h), Image.Resampling.LANCZOS)
         ops.append(f"Resize {resize_percent}% ({new_w}x{new_h})")
 
@@ -126,47 +194,113 @@ def apply_image_transform(
     return transformed, desc
 
 
-def analyze_single_image(
+def analyze_single_dual(
     image: Image.Image | None,
     show_fft: bool,
-    detector: BaseDetector,
-    thresholds: dict[str, tuple[float, float]] | None = None,
-) -> tuple[str, float | None, float | None, str, Image.Image | None]:
-    """Chạy suy luận cho 1 ảnh và trả về kết quả hiển thị."""
+    detectors: Mapping[str, BaseDetector],
+    thresholds: Mapping[str, tuple[float, float]] | None = None,
+) -> tuple[
+    str,
+    str,
+    float | None,
+    float | None,
+    str,
+    float | None,
+    float | None,
+    list[list[Any]],
+    str,
+    Image.Image | None,
+]:
+    """Chạy đối chiếu song song `UFD` vs `NPR` trên 1 ảnh."""
     if image is None:
-        return "Vui lòng tải lên một ảnh để kiểm tra.", None, None, "", None
+        return (
+            "Vui lòng tải lên một ảnh để kiểm tra.",
+            "N/A",
+            None,
+            None,
+            "N/A",
+            None,
+            None,
+            [],
+            "",
+            None,
+        )
 
     rgb_image = image.convert("RGB")
     resolved_thresholds = thresholds if thresholds is not None else load_thresholds()
-    res = detector.predict_single(rgb_image)
-    verdict = classify_with_uncertainty(
-        res["score"],
-        model_name=res["model"],
-        thresholds=resolved_thresholds,
-    )
-    low_t, high_t = get_model_thresholds(res["model"], resolved_thresholds)
 
-    detail_md = (
-        f"### Kết luận: **{verdict}**\n"
-        f"- **Mô hình:** `{res['model']}`\n"
-        f"- **Điểm nghi ngờ:** `{res['score']:.4f}` *(không phải xác suất đã hiệu chỉnh)*\n"
-        f"- **Ngưỡng áp dụng (`configs/thresholds.json`):** "
-        f"`<= {low_t:.2f}` → Ảnh thật | `>= {high_t:.2f}` → AI / Deepfake | "
-        f"ở giữa → Chưa đủ cơ sở kết luận\n"
-        f"- **Thời gian xử lý:** `{res['latency_ms']:.2f} ms`\n"
-        f"- **Kích thước ảnh:** `{rgb_image.width} x {rgb_image.height} px`"
-    )
+    verdicts: dict[str, str] = {}
+    scores: dict[str, float] = {}
+    latencies: dict[str, float] = {}
+    compare_rows: list[list[Any]] = []
+
+    for key in ("UFD", "NPR"):
+        det = detectors.get(key)
+        if det is None:
+            continue
+        res = det.predict_single(rgb_image)
+        model_name = res["model"]
+        sc = float(res["score"])
+        lat = float(res["latency_ms"])
+        verdict = classify_with_uncertainty(
+            sc,
+            model_name=model_name,
+            thresholds=resolved_thresholds,
+        )
+        low_t, high_t = get_model_thresholds(model_name, resolved_thresholds)
+
+        verdicts[key] = verdict
+        scores[key] = round(sc, 6)
+        latencies[key] = round(lat, 2)
+        compare_rows.append(
+            [
+                model_name,
+                round(sc, 6),
+                f"[{low_t:.6f}, {high_t:.6f}]",
+                verdict,
+                round(lat, 2),
+            ]
+        )
+
+    consensus_str = compute_consensus_label(verdicts)
+    is_agreed = len(set(verdicts.values())) == 1 and len(verdicts) == 2
+    badge = "ĐỒNG THUẬN" if is_agreed else ("BẤT ĐỒNG" if len(verdicts) == 2 else "ĐƠN MÔ HÌNH")
+
+    detail_lines = [
+        f"### Trạng thái đối chiếu: **{badge}** — {consensus_str}",
+        f"- **Kích thước ảnh đầu vào:** `{rgb_image.width} x {rgb_image.height} px`",
+        "- **Quy tắc phân loại 3 mức (`configs/thresholds.json` đã khóa trên tập `val`):** "
+        "`score <= low` → **Ảnh thật** | `score >= high` → **AI / Deepfake** | "
+        "`low < score < high` → **Chưa đủ cơ sở kết luận**.",
+    ]
+    if not is_agreed and len(verdicts) == 2:
+        detail_lines.append(
+            "- **Gợi ý giải thích khi Bất đồng:** `UFD` dựa trên đặc trưng ngữ nghĩa mức cao của "
+            "`CLIP:ViT-L/14` (bền vững hơn trước nén JPEG & resize), trong khi `NPR` kiểm tra tương quan "
+            "pixel lân cận `2x2` nên rất nhạy nếu ảnh đã từng bị thu phóng hoặc nén lại."
+        )
 
     fft_img = compute_fft_spectrum(rgb_image) if show_fft else None
-    return verdict, float(res["score"]), float(res["latency_ms"]), detail_md, fft_img
+    return (
+        consensus_str,
+        verdicts.get("UFD", "Không bật"),
+        scores.get("UFD"),
+        latencies.get("UFD"),
+        verdicts.get("NPR", "Không bật"),
+        scores.get("NPR"),
+        latencies.get("NPR"),
+        compare_rows,
+        "\n".join(detail_lines),
+        fft_img,
+    )
 
 
-def analyze_batch_images(
+def analyze_batch_dual(
     files: Sequence[Any] | None,
-    detector: BaseDetector,
-    thresholds: dict[str, tuple[float, float]] | None = None,
+    detectors: Mapping[str, BaseDetector],
+    thresholds: Mapping[str, tuple[float, float]] | None = None,
 ) -> tuple[list[list[Any]], str, str | None]:
-    """Chạy `predict_batch` cho nhiều ảnh và tạo file báo cáo CSV để tải về."""
+    """Chạy `predict_batch` song song cho nhiều ảnh và xuất báo cáo `.csv`."""
     if not files:
         return [], "Vui lòng tải lên ít nhất 1 ảnh để kiểm tra hàng loạt.", None
 
@@ -191,33 +325,62 @@ def analyze_batch_images(
             msg += f" File lỗi: {', '.join(skipped)}"
         return [], msg, None
 
-    results = detector.predict_batch(pil_images)
+    batch_preds: dict[str, list[Any]] = {}
+    for key in ("UFD", "NPR"):
+        det = detectors.get(key)
+        if det is not None:
+            batch_preds[key] = det.predict_batch(pil_images)
+
     table_rows: list[list[Any]] = []
-    verdict_counts: Counter[str] = Counter()
-    latencies: list[float] = []
+    counts_by_model: dict[str, Counter[str]] = {"UFD": Counter(), "NPR": Counter()}
+    agree_count = 0
+    dual_active = "UFD" in batch_preds and "NPR" in batch_preds
 
-    for fname, res in zip(loaded_names, results):
-        verdict = classify_with_uncertainty(
-            res["score"],
-            model_name=res["model"],
-            thresholds=resolved_thresholds,
-        )
-        verdict_counts[verdict] += 1
-        latencies.append(float(res["latency_ms"]))
+    for idx, fname in enumerate(loaded_names):
+        row_verdicts: dict[str, str] = {}
+        ufd_sc: Any = "N/A"
+        ufd_vd = "N/A"
+        ufd_lat: Any = "N/A"
+        npr_sc: Any = "N/A"
+        npr_vd = "N/A"
+        npr_lat: Any = "N/A"
+
+        if "UFD" in batch_preds:
+            r_u = batch_preds["UFD"][idx]
+            ufd_sc = round(float(r_u["score"]), 6)
+            ufd_lat = round(float(r_u["latency_ms"]), 2)
+            ufd_vd = classify_with_uncertainty(
+                r_u["score"], model_name=r_u["model"], thresholds=resolved_thresholds
+            )
+            counts_by_model["UFD"][ufd_vd] += 1
+            row_verdicts["UFD"] = ufd_vd
+
+        if "NPR" in batch_preds:
+            r_n = batch_preds["NPR"][idx]
+            npr_sc = round(float(r_n["score"]), 6)
+            npr_lat = round(float(r_n["latency_ms"]), 2)
+            npr_vd = classify_with_uncertainty(
+                r_n["score"], model_name=r_n["model"], thresholds=resolved_thresholds
+            )
+            counts_by_model["NPR"][npr_vd] += 1
+            row_verdicts["NPR"] = npr_vd
+
+        if dual_active:
+            if ufd_vd == npr_vd:
+                agree_count += 1
+                cmp_status = "Đồng thuận"
+            else:
+                cmp_status = "Bất đồng"
+        else:
+            cmp_status = compute_consensus_label(row_verdicts)
+
         table_rows.append(
-            [
-                fname,
-                res["model"],
-                round(float(res["score"]), 4),
-                verdict,
-                round(float(res["latency_ms"]), 2),
-            ]
+            [fname, ufd_sc, ufd_vd, ufd_lat, npr_sc, npr_vd, npr_lat, cmp_status]
         )
 
-    # Xuất báo cáo CSV tạm để người dùng tải trực tiếp từ Gradio
     tmp_file = tempfile.NamedTemporaryFile(
         mode="w",
-        prefix="scamcure_report_",
+        prefix="scamcure_dual_report_",
         suffix=".csv",
         encoding="utf-8-sig",
         newline="",
@@ -225,34 +388,43 @@ def analyze_batch_images(
     )
     with tmp_file:
         writer = csv.writer(tmp_file)
-        writer.writerow(BATCH_TABLE_HEADERS)
+        writer.writerow(BATCH_DUAL_HEADERS)
         writer.writerows(table_rows)
 
-    avg_latency = sum(latencies) / len(latencies) if latencies else 0.0
-    summary_lines = [
-        f"### Tóm tắt kết quả ({len(table_rows)} ảnh)",
-        f"- **AI / Deepfake:** {verdict_counts['AI / Deepfake']}",
-        f"- **Ảnh thật:** {verdict_counts['Ảnh thật']}",
-        f"- **Chưa đủ cơ sở kết luận:** {verdict_counts['Chưa đủ cơ sở kết luận']}",
-        f"- **Thời gian xử lý trung bình:** `{avg_latency:.2f} ms/ảnh`",
-    ]
+    n_imgs = len(table_rows)
+    summary_lines = [f"### Tóm tắt kiểm tra hàng loạt ({n_imgs} ảnh)"]
+    for key in ("UFD", "NPR"):
+        if key in batch_preds:
+            c = counts_by_model[key]
+            avg_lat = sum(float(x["latency_ms"]) for x in batch_preds[key]) / max(1, n_imgs)
+            summary_lines.append(
+                f"- **`{key}`:** AI / Deepfake = **{c['AI / Deepfake']}** | "
+                f"Ảnh thật = **{c['Ảnh thật']}** | "
+                f"Chưa đủ cơ sở = **{c['Chưa đủ cơ sở kết luận']}** "
+                f"*(trung bình `{avg_lat:.2f} ms/ảnh`)*"
+            )
+    if dual_active:
+        summary_lines.append(
+            f"- **Tỷ lệ Đồng thuận (`UFD` == `NPR`):** "
+            f"**`{agree_count}/{n_imgs}` (`{agree_count / max(1, n_imgs):.1%}`)**"
+        )
     if skipped:
         summary_lines.append(f"- **File bỏ qua do lỗi đọc:** {', '.join(skipped)}")
 
     return table_rows, "\n".join(summary_lines), tmp_file.name
 
 
-def compare_before_after_transform(
+def compare_before_after_dual(
     image: Image.Image | None,
     enable_jpeg: bool,
     jpeg_quality: int,
     resize_percent: int,
-    detector: BaseDetector,
-    thresholds: dict[str, tuple[float, float]] | None = None,
+    detectors: Mapping[str, BaseDetector],
+    thresholds: Mapping[str, tuple[float, float]] | None = None,
 ) -> tuple[Image.Image | None, Image.Image | None, list[list[Any]], str]:
-    """So sánh kết quả detector trên cùng 1 ảnh trước và sau nén JPEG / resize."""
+    """So sánh độ ổn định của cả `UFD` và `NPR` trước và sau khi nén JPEG / resize."""
     if image is None:
-        return None, None, [], "Vui lòng tải lên 1 ảnh gốc để so sánh trước/sau biến đổi."
+        return None, None, [], "Vui lòng tải lên 1 ảnh gốc để mô phỏng nén JPEG / resize."
 
     orig_rgb = image.convert("RGB")
     deg_rgb, transform_desc = apply_image_transform(
@@ -261,81 +433,99 @@ def compare_before_after_transform(
         jpeg_quality=jpeg_quality,
         resize_percent=resize_percent,
     )
-
     resolved_thresholds = thresholds if thresholds is not None else load_thresholds()
-    res_orig = detector.predict_single(orig_rgb)
-    res_deg = detector.predict_single(deg_rgb)
 
-    verdict_orig = classify_with_uncertainty(
-        res_orig["score"],
-        model_name=res_orig["model"],
-        thresholds=resolved_thresholds,
-    )
-    verdict_deg = classify_with_uncertainty(
-        res_deg["score"],
-        model_name=res_deg["model"],
-        thresholds=resolved_thresholds,
-    )
+    rows: list[list[Any]] = []
+    verdicts_orig: dict[str, str] = {}
+    verdicts_deg: dict[str, str] = {}
+    stability_notes: list[str] = []
 
-    delta_score = float(res_deg["score"]) - float(res_orig["score"])
-    stability = (
-        "**Ổn định** (kết luận giữ nguyên sau biến đổi)"
-        if verdict_orig == verdict_deg
-        else f"**Nhạy cảm với biến đổi** (kết luận đổi từ `{verdict_orig}` sang `{verdict_deg}`)"
-    )
+    for key in ("UFD", "NPR"):
+        det = detectors.get(key)
+        if det is None:
+            continue
+        res_o = det.predict_single(orig_rgb)
+        res_d = det.predict_single(deg_rgb)
+        sc_o = float(res_o["score"])
+        sc_d = float(res_d["score"])
 
-    rows = [
-        [
-            "Ảnh gốc",
-            f"{orig_rgb.width}x{orig_rgb.height}",
-            res_orig["model"],
-            round(float(res_orig["score"]), 4),
-            verdict_orig,
-            round(float(res_orig["latency_ms"]), 2),
-        ],
-        [
-            f"Sau biến đổi ({transform_desc})",
-            f"{deg_rgb.width}x{deg_rgb.height}",
-            res_deg["model"],
-            round(float(res_deg["score"]), 4),
-            verdict_deg,
-            round(float(res_deg["latency_ms"]), 2),
-        ],
+        vd_o = classify_with_uncertainty(
+            sc_o, model_name=res_o["model"], thresholds=resolved_thresholds
+        )
+        vd_d = classify_with_uncertainty(
+            sc_d, model_name=res_d["model"], thresholds=resolved_thresholds
+        )
+        verdicts_orig[key] = vd_o
+        verdicts_deg[key] = vd_d
+
+        delta = sc_d - sc_o
+        stable_str = (
+            "Ổn định (giữ nguyên)"
+            if vd_o == vd_d
+            else f"Đổi kết luận ({vd_o} -> {vd_d})"
+        )
+        rows.append(
+            [
+                res_o["model"],
+                round(sc_o, 6),
+                vd_o,
+                round(sc_d, 6),
+                vd_d,
+                f"{delta:+.6f}",
+                stable_str,
+            ]
+        )
+        stability_notes.append(
+            f"- **`{res_o['model']}`:** `{sc_o:.6f}` ({vd_o}) → `{sc_d:.6f}` ({vd_d}) | "
+            f"`Δ score = {delta:+.6f}` → **{stable_str}**"
+        )
+
+    summary_lines = [
+        f"### Kết quả mô phỏng biến đổi: `{transform_desc}`",
+        f"- **Kích thước ảnh:** `{orig_rgb.width}x{orig_rgb.height}` → `{deg_rgb.width}x{deg_rgb.height}`",
+        *stability_notes,
+        f"- **Đối chiếu trước biến đổi:** {compute_consensus_label(verdicts_orig)}",
+        f"- **Đối chiếu sau biến đổi:** {compute_consensus_label(verdicts_deg)}",
     ]
-
-    summary_md = (
-        f"### Đánh giá độ ổn định: {stability}\n"
-        f"- **Phép biến đổi áp dụng:** {transform_desc}\n"
-        f"- **Chênh lệch Điểm nghi ngờ (Δ score):** `{delta_score:+.4f}` "
-        f"(`{res_orig['score']:.4f}` → `{res_deg['score']:.4f}`)"
-    )
-    return orig_rgb, deg_rgb, rows, summary_md
+    return orig_rgb, deg_rgb, rows, "\n".join(summary_lines)
 
 
-def build_demo(detector: BaseDetector | None = None):
-    """Dựng giao diện Gradio Blocks 3 tab cho `scamcure`."""
+def build_demo(
+    detectors: Mapping[str, BaseDetector] | None = None,
+    detector: BaseDetector | None = None,
+):
+    """Dựng giao diện Gradio Blocks 3 tab đối chiếu song song `UFD` vs `NPR`."""
     import gradio as gr
 
-    active_detector = detector if detector is not None else build_detector()
-    if isinstance(active_detector, MockDetector):
-        backend_desc = "*(Chế độ kiểm thử giao diện `MockDetector` — điểm sinh ngẫu nhiên)*"
+    if detectors is not None:
+        active_detectors = dict(detectors)
+    elif detector is not None:
+        active_detectors = {detector.name: detector}
     else:
-        dev_label = getattr(active_detector, "device", "cpu")
-        backend_desc = (
-            f"*(Mô hình thật `UniversalFakeDetect`: `CLIP:ViT-L/14` đóng băng + "
-            f"`fc_weights.pth` | thiết bị: `{dev_label}`)*"
-        )
+        active_detectors = build_detectors("both")
 
-    with gr.Blocks(title="ScamCure — Phát hiện ảnh AI & Deepfake") as demo:
+    thresholds = load_thresholds()
+    model_badges: list[str] = []
+    for k, det in active_detectors.items():
+        low_t, high_t = get_model_thresholds(det.name, thresholds)
+        if isinstance(det, MockDetector):
+            model_badges.append(f"`{k}` *(MockDetector, ngưỡng `[{low_t:.6f}, {high_t:.6f}]`)*")
+        else:
+            dev = getattr(det, "device", "cpu")
+            model_badges.append(
+                f"**`{k}`** *(thiết bị: `{dev}`, ngưỡng khóa: `[{low_t:.6f}, {high_t:.6f}]`)*"
+            )
+
+    with gr.Blocks(title="ScamCure — Phát hiện ảnh AI & Deepfake (UFD vs NPR)") as demo:
         gr.Markdown(
-            "# ScamCure — Phát Hiện Ảnh AI & Deepfake\n"
-            f"Mô hình đang chạy: **`{active_detector.name}`** {backend_desc}.\n\n"
-            "> **Lưu ý:** Con số đầu ra là **Điểm nghi ngờ** (`score`), "
-            "**không phải xác suất** ảnh giả đã hiệu chỉnh. Các trường hợp nằm giữa ngưỡng "
-            "`low` và `high` được trả về nhãn **Chưa đủ cơ sở kết luận**."
+            "# ScamCure — Phát Hiện Ảnh AI & Deepfake (`UFD` vs `NPR`)\n"
+            "Hệ thống đối chiếu song song: " + " | ".join(model_badges) + "\n\n"
+            "> **Lưu ý khoa học:** Con số đầu ra là **Điểm nghi ngờ** (`score`), "
+            "**không phải xác suất** ảnh giả đã hiệu chỉnh (đã kiểm chứng ECE trên tập `val`). "
+            "Các trường hợp nằm giữa ngưỡng `low` và `high` được gắn nhãn **Chưa đủ cơ sở kết luận**."
         )
 
-        with gr.Tab("1. Kiểm tra 1 ảnh"):
+        with gr.Tab("1. Kiểm tra 1 ảnh (UFD vs NPR)"):
             with gr.Row():
                 with gr.Column(scale=1):
                     single_input = gr.Image(type="pil", label="Tải ảnh cần kiểm tra")
@@ -343,14 +533,37 @@ def build_demo(detector: BaseDetector | None = None):
                         value=False,
                         label="Hiển thị phổ tần số FFT 2D (chỉ dùng quan sát tham khảo)",
                     )
-                    single_btn = gr.Button("Phân tích ảnh", variant="primary")
+                    single_btn = gr.Button("Phân tích song song (UFD & NPR)", variant="primary")
                 with gr.Column(scale=1):
-                    single_verdict = gr.Textbox(label="Kết luận", interactive=False)
+                    consensus_box = gr.Textbox(
+                        label="Trạng thái Đối chiếu (Đồng thuận / Bất đồng)",
+                        interactive=False,
+                    )
                     with gr.Row():
-                        single_score = gr.Number(label="Điểm nghi ngờ", interactive=False)
-                        single_latency = gr.Number(
-                            label="Thời gian xử lý (ms)", interactive=False
-                        )
+                        with gr.Column(scale=1):
+                            gr.Markdown("#### Mô hình nền `UFD` (`CLIP:ViT-L/14`)")
+                            ufd_verdict_box = gr.Textbox(label="Kết luận (UFD)", interactive=False)
+                            ufd_score_box = gr.Number(
+                                label="Điểm nghi ngờ (UFD)", precision=6, interactive=False
+                            )
+                            ufd_lat_box = gr.Number(
+                                label="Thời gian xử lý UFD (ms)", interactive=False
+                            )
+                        with gr.Column(scale=1):
+                            gr.Markdown("#### Mô hình đối chiếu `NPR` (`Pixel 2x2`)")
+                            npr_verdict_box = gr.Textbox(label="Kết luận (NPR)", interactive=False)
+                            npr_score_box = gr.Number(
+                                label="Điểm nghi ngờ (NPR)", precision=6, interactive=False
+                            )
+                            npr_lat_box = gr.Number(
+                                label="Thời gian xử lý NPR (ms)", interactive=False
+                            )
+                    single_table = gr.Dataframe(
+                        headers=SINGLE_COMPARE_HEADERS,
+                        datatype=["str", "number", "str", "str", "number"],
+                        label="Bảng đối chiếu chi tiết & Ngưỡng đã khóa",
+                        interactive=False,
+                    )
                     single_detail = gr.Markdown()
                     fft_output = gr.Image(
                         type="pil",
@@ -358,43 +571,53 @@ def build_demo(detector: BaseDetector | None = None):
                     )
 
             single_btn.click(
-                fn=lambda img, fft: analyze_single_image(img, fft, active_detector),
+                fn=lambda img, fft: analyze_single_dual(img, fft, active_detectors),
                 inputs=[single_input, show_fft_cb],
                 outputs=[
-                    single_verdict,
-                    single_score,
-                    single_latency,
+                    consensus_box,
+                    ufd_verdict_box,
+                    ufd_score_box,
+                    ufd_lat_box,
+                    npr_verdict_box,
+                    npr_score_box,
+                    npr_lat_box,
+                    single_table,
                     single_detail,
                     fft_output,
                 ],
             )
 
-        with gr.Tab("2. Kiểm tra nhiều ảnh & Tải báo cáo"):
+        with gr.Tab("2. Kiểm tra nhiều ảnh & Tải báo cáo (.csv)"):
             batch_input = gr.File(
                 file_count="multiple",
                 file_types=["image"],
                 label="Tải lên nhiều ảnh (JPG / PNG / WebP)",
             )
-            batch_btn = gr.Button("Chạy kiểm tra hàng loạt", variant="primary")
+            batch_btn = gr.Button("Chạy kiểm tra hàng loạt (UFD & NPR)", variant="primary")
             batch_summary = gr.Markdown()
             batch_table = gr.Dataframe(
-                headers=BATCH_TABLE_HEADERS,
-                datatype=["str", "str", "number", "str", "number"],
-                label="Bảng kết quả chi tiết",
+                headers=BATCH_DUAL_HEADERS,
+                label="Bảng kết quả đối chiếu hàng loạt",
                 interactive=False,
             )
-            batch_download = gr.File(label="Tải báo cáo kết quả (.csv)")
+            batch_download = gr.File(label="Tải báo cáo kết quả đối chiếu (.csv)")
 
             batch_btn.click(
-                fn=lambda files: analyze_batch_images(files, active_detector),
+                fn=lambda files: analyze_batch_dual(files, active_detectors),
                 inputs=[batch_input],
                 outputs=[batch_table, batch_summary, batch_download],
             )
 
-        with gr.Tab("3. So sánh Trước / Sau Nén & Resize"):
+        with gr.Tab("3. Mô phỏng Nén JPEG & Resize (Kiểm thử độ bền)"):
             with gr.Row():
                 with gr.Column(scale=1):
                     cmp_input = gr.Image(type="pil", label="Tải ảnh gốc")
+                    gr.Markdown("**Chọn nhanh kịch bản mô phỏng:**")
+                    with gr.Row():
+                        preset_q90 = gr.Button("Nén nhẹ (JPEG 90)", size="sm")
+                        preset_q75 = gr.Button("Mạng xã hội (JPEG 75)", size="sm")
+                        preset_q50 = gr.Button("Nén mạnh (JPEG 50)", size="sm")
+                        preset_r50 = gr.Button("Thu nhỏ (Resize 50%)", size="sm")
                     enable_jpeg_cb = gr.Checkbox(value=True, label="Áp dụng nén JPEG")
                     jpeg_slider = gr.Slider(
                         minimum=30,
@@ -410,22 +633,44 @@ def build_demo(detector: BaseDetector | None = None):
                         value=100,
                         label="Tỷ lệ kích thước (Resize %)",
                     )
-                    cmp_btn = gr.Button("So sánh Trước / Sau biến đổi", variant="primary")
+                    cmp_btn = gr.Button(
+                        "So sánh Trước / Sau biến đổi (UFD vs NPR)", variant="primary"
+                    )
                 with gr.Column(scale=1):
                     with gr.Row():
                         cmp_orig_img = gr.Image(type="pil", label="Ảnh gốc")
                         cmp_deg_img = gr.Image(type="pil", label="Ảnh sau biến đổi")
                     cmp_summary = gr.Markdown()
                     cmp_table = gr.Dataframe(
-                        headers=COMPARE_TABLE_HEADERS,
-                        datatype=["str", "str", "str", "number", "str", "number"],
-                        label="So sánh Điểm nghi ngờ & Kết luận",
+                        headers=TRANSFORM_COMPARE_HEADERS,
+                        label="Độ ổn định Điểm nghi ngờ & Kết luận (UFD vs NPR)",
                         interactive=False,
                     )
 
+            preset_q90.click(
+                fn=lambda: (True, 90, 100),
+                inputs=[],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+            )
+            preset_q75.click(
+                fn=lambda: (True, 75, 100),
+                inputs=[],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+            )
+            preset_q50.click(
+                fn=lambda: (True, 50, 100),
+                inputs=[],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+            )
+            preset_r50.click(
+                fn=lambda: (False, 95, 50),
+                inputs=[],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+            )
+
             cmp_btn.click(
-                fn=lambda img, ej, jq, rp: compare_before_after_transform(
-                    img, ej, jq, rp, active_detector
+                fn=lambda img, ej, jq, rp: compare_before_after_dual(
+                    img, ej, jq, rp, active_detectors
                 ),
                 inputs=[cmp_input, enable_jpeg_cb, jpeg_slider, resize_slider],
                 outputs=[cmp_orig_img, cmp_deg_img, cmp_table, cmp_summary],
@@ -435,18 +680,28 @@ def build_demo(detector: BaseDetector | None = None):
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Chạy giao diện web Gradio cho ScamCure.")
-    parser.add_argument(
-        "--model",
-        choices=("ufd", "mock"),
-        default="ufd",
-        help="Chọn bộ phát hiện: 'ufd' (UniversalFakeDetect thật) hoặc 'mock' (mặc định: ufd).",
+    parser = argparse.ArgumentParser(
+        description="Chạy giao diện web Gradio ScamCure (Mốc 3: đối chiếu song song UFD vs NPR)."
     )
     parser.add_argument(
+        "--model",
+        choices=("both", "ufd", "npr", "mock"),
+        default="both",
+        help="Chế độ mô hình: 'both' (mặc định: UFD + NPR song song), 'ufd', 'npr', hoặc 'mock'.",
+    )
+    parser.add_argument(
+        "--ufd-weights",
         "--weights-path",
+        dest="ufd_weights",
         type=Path,
         default=None,
-        help="Đường dẫn tùy chọn tới `fc_weights.pth` (bỏ trống sẽ tự tải/đọc từ Drive hoặc weights/).",
+        help="Đường dẫn tùy chọn tới `fc_weights.pth` của UFD.",
+    )
+    parser.add_argument(
+        "--npr-weights",
+        type=Path,
+        default=None,
+        help="Đường dẫn tùy chọn tới `NPR.pth` của NPR.",
     )
     parser.add_argument(
         "--device",
@@ -467,12 +722,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    detector = build_detector(
+    detectors = build_detectors(
         model_choice=args.model,
-        weights_path=args.weights_path,
+        ufd_weights=args.ufd_weights,
+        npr_weights=args.npr_weights,
         device=args.device,
     )
-    demo = build_demo(detector=detector)
+    demo = build_demo(detectors=detectors)
     demo.launch(server_port=args.port, share=args.share)
 
 
