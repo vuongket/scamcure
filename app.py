@@ -280,6 +280,19 @@ def analyze_single_dual(
             "pixel lân cận `2x2` nên rất nhạy nếu ảnh đã từng bị thu phóng hoặc nén lại."
         )
 
+    if "AI / Deepfake" in verdicts.values():
+        detail_lines.append(
+            "- **⚠️ Giới hạn kết luận:** Ảnh bị detector nghi ngờ **KHÔNG đủ cơ sở để kết luận một người "
+            "hoặc một giao dịch là lừa đảo** (mô hình vẫn có ~3.4%–4.0% tỷ lệ cảnh báo nhầm trên ảnh thật). "
+            "Cần kiểm chứng độc lập nguồn gốc ảnh, ngữ cảnh và thông tin giao dịch."
+        )
+    else:
+        detail_lines.append(
+            "- **ℹ️ Giới hạn kết luận:** Điểm nghi ngờ thấp hoặc lưỡng lự **không bảo chứng một giao dịch "
+            "là an toàn** (một số ảnh AI thế hệ mới hoặc đã nén/chỉnh sửa mạnh vẫn có thể vượt qua detector). "
+            "Luôn xác minh thêm từ các nguồn độc lập."
+        )
+
     fft_img = compute_fft_spectrum(rgb_image) if show_fft else None
     return (
         consensus_str,
@@ -410,6 +423,10 @@ def analyze_batch_dual(
         )
     if skipped:
         summary_lines.append(f"- **File bỏ qua do lỗi đọc:** {', '.join(skipped)}")
+    summary_lines.append(
+        "- **⚠️ Giới hạn sử dụng:** Kết quả nghi ngờ ảnh AI chỉ là tín hiệu hỗ trợ kiểm tra hình ảnh, "
+        "**không đủ cơ sở để kết luận một cá nhân hay giao dịch là lừa đảo**."
+    )
 
     return table_rows, "\n".join(summary_lines), tmp_file.name
 
@@ -522,7 +539,11 @@ def build_demo(
             "Hệ thống đối chiếu song song: " + " | ".join(model_badges) + "\n\n"
             "> **Lưu ý khoa học:** Con số đầu ra là **Điểm nghi ngờ** (`score`), "
             "**không phải xác suất** ảnh giả đã hiệu chỉnh (đã kiểm chứng ECE trên tập `val`). "
-            "Các trường hợp nằm giữa ngưỡng `low` và `high` được gắn nhãn **Chưa đủ cơ sở kết luận**."
+            "Các trường hợp nằm giữa ngưỡng `low` và `high` được gắn nhãn **Chưa đủ cơ sở kết luận**.\n>\n"
+            "> **⚠️ Giới hạn sử dụng quan trọng:** Ảnh bị detector nghi ngờ **KHÔNG đủ cơ sở để kết luận "
+            "một người dùng hoặc một giao dịch là lừa đảo** (hệ thống vẫn tồn tại tỷ lệ cảnh báo nhầm ~3.4%–4.0% "
+            "trên ảnh thật và có thể bỏ lọt ảnh AI tinh vi). Kết quả này chỉ là một tín hiệu kỹ thuật tham khảo; "
+            "người dùng cần kiểm chứng thêm nguồn gốc, ngữ cảnh và thông tin giao dịch thực tế."
         )
 
         with gr.Tab("1. Kiểm tra 1 ảnh (UFD vs NPR)"):

@@ -1,84 +1,101 @@
-# ScamCure — Phát Hiện Ảnh Do AI Tạo & Deepfake (`UFD` vs `NPR`)
+# ScamCure — Phát Hiện Ảnh Tĩnh Do AI Tạo & Deepfake (`UFD` vs `NPR`)
 
-Ứng dụng web và pipeline đánh giá khoa học phát hiện ảnh tĩnh do AI tạo / deepfake, đối chiếu trực tiếp giữa hai hướng tiếp cận:
-- **`UFD` ([UniversalFakeDetect](https://github.com/WisconsinAIVision/UniversalFakeDetect) — CVPR 2023):** Khai thác đặc trưng ngữ nghĩa mức cao từ backbone `CLIP:ViT-L/14` đóng băng hoàn toàn kết hợp đầu phân loại tuyến tính `fc_weights.pth` (không fine-tune).
-- **`NPR` ([Neighboring Pixel Relationships](https://github.com/chuangchuangtan/NPR-DeepfakeDetection) — CVPR 2024):** Khai thác tương quan cục bộ giữa các pixel lân cận `2×2` sinh ra từ tầng up-sampling (`NPR.pth`).
+Ứng dụng web và pipeline đánh giá khoa học phát hiện **ảnh tĩnh** có dấu hiệu do AI tạo / chỉnh sửa deepfake, đối chiếu giữa mô hình nền **`UFD` ([UniversalFakeDetect](https://github.com/WisconsinAIVision/UniversalFakeDetect) — CVPR 2023, `CLIP:ViT-L/14` đóng băng + `fc_weights.pth`)** và mô hình đối chiếu **`NPR` ([Neighboring Pixel Relationships](https://github.com/chuangchuangtan/NPR-DeepfakeDetection) — CVPR 2024, `NPR.pth`)**.
 
----
-
-## 1. Cấu Trúc Thư Mục
-
-- `app.py`: Ứng dụng web **Gradio 3 Tab** chạy song song `UFD` vs `NPR` (kiểm tra 1 ảnh + phổ FFT 2D tham khảo + trạng thái Đồng thuận/Bất đồng; kiểm tra hàng loạt & xuất `.csv`; mô phỏng nén JPEG 90/75/50 & Resize 50%).
-- `contracts.py`: Hợp đồng dữ liệu & giao diện chung (`BaseDetector`, `PredictionResult`, `MANIFEST_COLUMNS` 10 cột, `load_thresholds`, `classify_with_uncertainty`).
-- `configs/thresholds.json`: Cặp ngưỡng `(low, high)` riêng cho `UFD` và `NPR` đã tinh chỉnh trên tập `val` và khóa cố định trước khi đánh giá tập `test`.
-- `detectors/`:
-  - `ufd_detector.py`: `UFDDetector` (`CLIP:ViT-L/14` đóng băng + `fc_weights.pth`).
-  - `npr_detector.py`: `NPRDetector` (`NPRResNet50` + `NPR.pth`, tiền xử lý riêng `native_crop` chuẩn ImageNet).
-  - `mock_detector.py`: `MockDetector` phục vụ kiểm thử nhanh giao diện không cần GPU.
-  - `run_inference.py`: CLI suy luận hàng loạt trên manifest CSV (hỗ trợ `--reuse-preds-csv`).
-- `data_pipeline/`:
-  - `download_genimage_subset.py`: Tải gọn tập con [GenImage](https://github.com/GenImage-Dataset/GenImage) theo shard từ Hugging Face (`nebula/GenImage-arrow`).
-  - `prepare_genimage.py`: Chia `val`/`test` theo `generator`, cân bằng định dạng/kích thước (`512×512 JPEG q95`), lọc trùng SHA-1 và xuất `dataset_manifest_v1.csv`.
-  - `degradation.py`: Sinh biến thể kiểm thử độ bền (`jpeg_90`, `jpeg_75`, `jpeg_50`, `resize_50pct`) bằng Pillow, bảo toàn `group_id` và `split`.
-  - `manifest_utils.py`: Đọc/ghi manifest, kiểm chứng tự động chống data leakage và kiểm tra sai lệch định dạng/kích thước.
-  - `sample_manifest.csv`: File mẫu minh họa đúng 10 cột hợp đồng.
-  - `colab_milestone1.ipynb` & `colab_stage2_experiments.ipynb`: Sổ tay Google Colab GPU tái lập toàn bộ dữ liệu, suy luận, chọn ngưỡng và đánh giá.
-- `evaluation/`:
-  - `threshold_tuning.py`: Chọn cặp ngưỡng `(low, high)` **chỉ trên `split == "val"`** (lưới phân vị thích ứng, khống chế `FPR trên ảnh thật <= 5%`).
-  - `metrics.py`: Đánh giá trên `split == "test"` bằng `scikit-learn` (ROC-AUC, AP, vùng lưỡng lự & độ phủ, Accuracy/Precision/Recall/F1, FPR ảnh thật, Latency, tách theo `generator` & `degradation`, kiểm tra calibration `ECE`/`Brier` trên `val`).
-  - `compare_models.py`: Đối chiếu `UFD` vs `NPR` theo **bảng 4 nhóm** và trích xuất 20 mẫu lỗi tiêu biểu.
+> **⚠️ Giới hạn sử dụng quan trọng:**
+> Kết quả của hệ thống chỉ cung cấp **Điểm nghi ngờ** (`score`, không phải xác suất đã hiệu chỉnh) trên từng bức ảnh tĩnh. **Một bức ảnh bị detector nghi ngờ KHÔNG đủ cơ sở để kết luận một người dùng, tài khoản hay giao dịch là lừa đảo** (và điểm nghi ngờ thấp cũng không bảo chứng giao dịch an toàn). Người dùng bắt buộc kiểm chứng độc lập nguồn gốc ảnh, ngữ cảnh và thông tin giao dịch.
 
 ---
 
-## 2. Lưu Trữ Dữ Liệu, Trọng Số & Báo Cáo (Google Drive Chung)
+## 1. Danh Sách Chức Năng Tối Thiểu (Bản Đầu 20/12) & Phân Công Nhóm
 
-File `.gitignore` chặn toàn bộ ảnh (`datasets/`), trọng số (`weights/`, `*.pth`, `*.pt`) và các file `.csv` thực nghiệm (ngoài `data_pipeline/sample_manifest.csv`). Toàn bộ nguồn sự thật về dữ liệu và kết quả được lưu trữ tại:
+Nhóm chốt phạm vi **ảnh tĩnh** ổn định trước khi mở rộng bất kỳ tính năng mới nào:
 
-- **Thư mục Google Drive dự án (`ScamCure`):** [https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA](https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA)
-  - `datasets/curated_v1/` & `datasets/degraded_v2/`
-  - `manifests/dataset_manifest_v1.csv`, `dataset_manifest_v2_degraded.csv`, `audit_raw_v1.json`, `audit_curated_v1.json`
-  - `weights/fc_weights.pth` (`UFD`) & `weights/NPR.pth` (`NPR`)
-  - `outputs/preds/preds_ufd_v2.csv`, `preds_npr_v2.csv`
-  - `outputs/reports/` (`metrics_ufd_test.md`, `metrics_npr_test.md`, `compare_ufd_vs_npr_test.md`, `calibration_*_val.png`, `representative_errors_top20_test.csv`)
+| # | Hạng mục / Chức năng tối thiểu (MVP 20/12) | Người phụ trách | Trạng thái |
+| :-: | :--- | :--- | :---: |
+| 1 | Tải ảnh tĩnh (1 ảnh & nhiều ảnh), chạy detector nền (`UFD`) + đối chiếu (`NPR`), hiển thị **Điểm nghi ngờ**, kết luận 3 mức (có vùng *Chưa đủ cơ sở kết luận*), `latency_ms` và cảnh báo giới hạn kết luận lừa đảo (`app.py`) | **Kiệt** | **Hoàn thành** |
+| 2 | Mô phỏng thử nén JPEG (`90 / 75 / 50`) & `Resize 50%` trực tiếp trên giao diện + xuất báo cáo `.csv` | **Kiệt** | **Hoàn thành** |
+| 3 | Chuẩn bị tập dữ liệu GenImage có nhãn & nguồn rõ ràng, bảo toàn `group_id`/`split` cho mọi biến thể, khóa ngưỡng trên `val` (không chỉnh ngưỡng trên `test`), xuất ma trận nhầm lẫn, tỷ lệ cảnh báo nhầm (`FPR`) & log thời gian | **Kiệt** | **Hoàn thành** |
+| 4 | Hướng dẫn cài đặt, chạy demo tái lập trên Google Colab GPU và đóng gói bộ 10 ảnh mẫu kiểm thử (Đúng / Sai / Chưa kết luận rõ) | **Kiệt** | **Hoàn thành** |
+| 5 | Quay video demo & làm slide thuyết trình dựa trực tiếp trên chức năng demo thật và bộ ảnh mẫu thực tế | **Khánh Linh, Vĩ Khang** | **Đang thực hiện (dùng bản demo này)** |
+| 6 | Viết tài liệu 1 trang mô tả người dùng mục tiêu, tình huống sử dụng, dữ liệu đánh giá và giới hạn hệ thống | **Bảo Khang** | **Đang thực hiện (khớp số liệu thực nghiệm)** |
 
 ---
 
-## 3. Kỷ Luật Kỹ Thuật & Kết Quả Thực Nghiệm Tóm Tắt
+## 2. Lưu Trữ Dữ Liệu Có Nhãn/Nguồn, Trọng Số & Báo Cáo (Google Drive Chung)
 
-### Quy tắc khoa học đã áp dụng
-1. **Khử sai lệch định dạng & kích thước:** Tập GenImage gốc có ảnh thật `100% JPG` (trung vị `500×375`) nhưng ảnh AI `100% PNG` (`128×128` đến `1024×1024`). Bộ `curated_v1` đã chuẩn hóa đồng nhất cả hai lớp về **`512×512`, `JPEG quality=95 (subsampling=0)`** (`max_format_skew = 0.0`).
-2. **Chia tập hoàn toàn theo `generator` (chống rò rỉ):**
-   - `val` (dùng chọn ngưỡng): `stable_diffusion_v1_4` + `biggan` + `real` (`1.199` ảnh gốc sạch).
-   - `test` (generator chưa từng thấy, đánh giá **1 lần duy nhất**): `midjourney` + `wukong` + `real` (`1.200` ảnh gốc × 5 mức = **`6.000` mẫu kiểm thử**).
-3. **Nhãn hiển thị `"Điểm nghi ngờ"` (`score`):** Kiểm tra calibration trên `val` cho thấy `ECE(UFD) = 0.2652` và `ECE(NPR) = 0.4880` (chưa hiệu chỉnh xác suất), nên giao diện bắt buộc hiển thị **"Điểm nghi ngờ"** kèm vùng **"Chưa đủ cơ sở kết luận"** giữa `[low, high]`.
+Toàn bộ ảnh, manifest, trọng số `.pth` và báo cáo đánh giá được lưu trữ tập trung tại:
+- **Google Drive nhóm (`ScamCure`):** [https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA](https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA)
+  - `demo_examples_20_12/`: **Bộ 10 ảnh ví dụ kiểm thử nhanh kèm nhãn, nguồn và kết quả thực tế (`demo_examples_manifest.csv`)** — gồm đủ các ca **Đúng**, **Sai (cảnh báo nhầm FP & bỏ lọt FN)** và **Chưa đủ cơ sở kết luận**.
+  - `datasets/curated_v1/` (`2.399` ảnh gốc chuẩn hóa `512×512 JPEG q95`) & `datasets/degraded_v2/` (`9.596` ảnh biến thể nén/resize).
+  - `manifests/`: `dataset_manifest_v1.csv`, `dataset_manifest_v2_degraded.csv` (10 cột chuẩn, giữ nguyên `group_id` và `split` cho mọi biến thể cùng ảnh), `audit_raw_v1.json`, `audit_curated_v1.json`.
+  - `weights/`: `fc_weights.pth` (`UFD`) & `NPR.pth` (`NPR`).
+  - `outputs/reports/`: `metrics_ufd_test.md`, `metrics_npr_test.md`, `compare_ufd_vs_npr_test.md`, `threshold_tuning_val.json`, `calibration_*_val.png`, `representative_errors_top20_test.csv`, `milestone3_report_and_error_analysis.md`.
 
-### Tóm tắt kết quả trên tập `test` (`6.000` mẫu — ngưỡng khóa từ `val`)
+---
 
-| Mô hình | Ngưỡng khóa `[low, high]` | ROC-AUC (Tổng / Wukong gốc) | Coverage (1 - Abstention) | Decided Acc (Tổng / Wukong gốc) | FPR trên ảnh thật (toàn tập) | Latency GPU p50 (`ms/ảnh`) |
+## 3. Kết Quả Đánh Giá, Ma Trận Nhầm Lẫn, Thử Nén/Resize & Log Thời Gian
+
+### 3.1. Nguồn dữ liệu & Kỷ luật `val` / `test`
+- **Nguồn dữ liệu:** Tập con từ benchmark công khai [GenImage](https://github.com/GenImage-Dataset/GenImage) (ảnh thật từ ImageNet; ảnh AI từ 4 generator), đã đồng nhất cả hai lớp về **`512×512 px`, `JPEG quality=95`** để khử sai lệch định dạng gốc (ảnh thật `100% JPG` vs ảnh AI `100% PNG`).
+- **Phân tách không rò rỉ:**
+  - `split == "val"` (`1.199` ảnh gốc: `real` + `stable_diffusion_v1_4` + `biggan`): dùng duy nhất để khóa ngưỡng `[low, high]` với mục tiêu khống chế tỷ lệ cảnh báo nhầm ảnh thật `FPR <= 5%` và kiểm tra calibration (`ECE(UFD) = 0.2652`, `ECE(NPR) = 0.4880` → giữ nhãn **"Điểm nghi ngờ"**).
+  - `split == "test"` (`1.200` ảnh gốc × 5 mức `original / jpeg_90 / jpeg_75 / jpeg_50 / resize_50pct` = **`6.000` mẫu**: `real` + 2 generator chưa thấy **`midjourney`**, **`wukong`**): giữ mọi biến thể của cùng `group_id` trong cùng `split`, **chỉ đánh giá 1 lần duy nhất**, tuyệt đối không chỉnh ngưỡng trên `test`.
+
+### 3.2. Ma trận nhầm lẫn & Tỷ lệ cảnh báo nhầm trên tập `test` (`6.000` mẫu: `3.000` Thật, `3.000` AI)
+
+| Mô hình | Ngưỡng khóa `[low, high]` | `TN` (Thật → Thật) | `FP` (Cảnh báo nhầm ảnh thật) | `FN` (Bỏ lọt ảnh AI) | `TP` (AI → AI) | Chưa đủ cơ sở (Thật / AI) | **Tỷ lệ cảnh báo nhầm `FPR` (toàn tập / trên phần kết luận)** | ROC-AUC (Tổng / Wukong gốc) |
+| :--- | :---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: |
+| **`UFD`** *(Nền)* | `[0.005306, 0.131646]` | `2.111` | `121` | `1.453` | `377` | `768` / `1.170` (`32.30%`) | **`4.03%` / `5.42%`** | **`0.6570` / `0.7918`** |
+| **`NPR`** *(Đối chiếu)* | `[0.000001, 0.140000]` | `2.660` | `101` | `2.712` | `113` | `239` / `175` (`6.90%`) | **`3.37%` / `3.66%`** | `0.4915` / `0.5011` |
+
+### 3.3. Kết quả thử độ bền Nén JPEG & Resize trên tập `test` (`1.200` mẫu / mức)
+
+| Mức biến đổi | `UFD` ROC-AUC | `UFD` Decided Acc | `UFD` FPR ảnh thật | `NPR` ROC-AUC | `NPR` Decided Acc | `NPR` FPR ảnh thật |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`UFD`** | `[0.005306, 0.131646]` | **`0.6570` / `0.7918`** | `67.70%` | **`61.25%` / `79.90%`** | **`4.03%`** (≤ mục tiêu 5%) | `50.25 ms` |
-| **`NPR`** | `[0.000001, 0.140000]` | `0.4915` / `0.5011` | `93.10%` | `49.64%` / `65.60%` | **`3.37%`** (≤ mục tiêu 5%) | **`2.31 ms`** |
+| `original` (`512×512`, JPEG 95) | `0.6695` | `61.42%` | `4.00%` | `0.4772` | `48.73%` | `3.50%` |
+| `jpeg_90` | `0.6496` | `60.67%` | `4.17%` | `0.4637` | `47.44%` | `7.33%` |
+| `jpeg_75` | `0.6436` | `60.66%` | `3.83%` | `0.5060` | `50.75%` | `1.50%` |
+| `jpeg_50` | `0.6496` | `61.78%` | `5.50%` | `0.5052` | `50.39%` | `0.67%` |
+| `resize_50pct` (`256×256`) | **`0.6730`** | **`61.69%`** | **`2.67%`** | `0.5054` | `50.76%` | `3.83%` |
 
-- **Đối chiếu 4 nhóm trên `test` (`6.000` mẫu):** Cùng đúng = **`31.97%`** (`1.918`) | Cùng sai = **`44.28%`** (`2.657`) | `UFD` đúng / `NPR` sai = **`9.50%`** (`570`) | `NPR` đúng / `UFD` sai = **`14.25%`** (`855`); tỷ lệ đồng thuận kết luận = **`57.12%`**.
+### 3.4. Cấu hình máy thực nghiệm & Log thời gian xử lý (`latency_ms`)
+
+- **Môi trường đo:** Google Colab Linux VM — **GPU NVIDIA Tesla T4 (`15 GB VRAM`, CUDA)**, CPU Intel Xeon (2 vCPU, `12.7 GB RAM`).
+- **Quy ước đo:** Bao gồm toàn trình (tiền xử lý ảnh + suy luận mô hình), bỏ qua lượt warm-up đầu và gọi `torch.cuda.synchronize()` trước/sau khi bấm giờ trên GPU:
+
+| Mô hình & Thiết bị | Chế độ đo & Cỡ mẫu (`n`) | `mean` (`ms/ảnh`) | `p50` (`ms/ảnh`) | `p95` (`ms/ảnh`) | Ghi chú thực tế trên UI đơn ảnh |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| **`UFD` — NVIDIA T4 GPU** | Batch `64` (`n = 9.596` ảnh) | **`50.08 ms`** | **`50.19 ms`** | **`50.57 ms`** | `~80 – 150 ms/ảnh` khi bấm lẻ trên Gradio |
+| **`NPR` — NVIDIA T4 GPU** | Batch `64` (`n = 11.995` ảnh) | **`2.34 ms`** | **`2.31 ms`** | **`2.47 ms`** | `~10 – 15 ms/ảnh` khi bấm lẻ trên Gradio |
+| **`UFD` — CPU (2 vCPU)** | Batch `32` (`n = 2.399` ảnh) | `3.913,01 ms` | `3.900,78 ms` | `4.025,71 ms` | `~4.600 ms/ảnh` nếu không bật GPU |
 
 ---
 
-## 4. Hướng Dẫn Cài Đặt & Chạy Demo Web Gradio
+## 4. Hướng Dẫn Chạy Demo Nhanh (Dành Cho Giảng Viên & Thành Viên Nhóm)
 
-### Trên Google Colab (khuyên dùng với `T4 GPU`)
-Colab đã có sẵn `torch` và `torchvision` tương thích GPU — không cài đè `torch`:
+### Cách 1 — Chạy trên Google Colab GPU (Khuyên dùng, tạo link web public trong ~1 phút)
+1. Mở notebook `data_pipeline/colab_stage2_experiments.ipynb` trên [Google Colab](https://colab.research.google.com/).
+2. Chọn menu **Thời gian chạy (Runtime) → Đổi loại thời gian chạy → `T4 GPU`**.
+3. Chạy **Bước 1** (Mount Drive), **Bước 2** (Clone repo nhánh `main`), **Bước 3** (`pip install -r requirements_colab.txt`), sau đó kéo xuống chạy **Bước 9**:
+   ```bash
+   python app.py --share
+   ```
+4. Bấm vào link `https://xxxx.gradio.live` và kéo thả các ảnh trong thư mục `demo_examples_20_12/` để kiểm thử trực tiếp các ca **Đúng / Sai / Chưa đủ cơ sở kết luận** và **Mô phỏng nén JPEG / Resize**.
 
+### Cách 2 — Các tùy chọn dòng lệnh của `app.py`
 ```bash
-pip install -r requirements_colab.txt
-python app.py --share
+python app.py --share                # Mặc định: chạy song song UFD (nền) + NPR (đối chiếu)
+python app.py --model ufd --share    # Chỉ chạy detector nền UFD
+python app.py --model npr --share    # Chỉ chạy detector đối chiếu NPR
+python app.py --model mock           # Kiểm thử nhanh giao diện không cần GPU
 ```
 
-*(Lưu ý bảo mật: Khi clone repo private trên Colab, lưu GitHub Personal Access Token vào **Colab Secrets** với tên `GITHUB_TOKEN`, tuyệt đối không dán trực tiếp token vào notebook.)*
+---
 
-### Các chế độ khởi chạy `app.py`
-```bash
-python app.py --share                # Mặc định: chạy song song cả UFD và NPR
-python app.py --model ufd --share    # Chỉ chạy UFDDetector
-python app.py --model npr --share    # Chỉ chạy NPRDetector
-python app.py --model mock           # Chạy thử nhanh giao diện bằng MockDetector (không cần GPU)
-```
+## 5. Cấu Trúc Mã Nguồn
+- `app.py`: Giao diện web Gradio 3 Tab (Kiểm tra 1 ảnh + phổ FFT tham khảo; Kiểm tra hàng loạt + xuất `.csv`; Mô phỏng Nén JPEG & Resize).
+- `contracts.py` & `configs/thresholds.json`: Hợp đồng `BaseDetector`, `MANIFEST_COLUMNS` và ngưỡng khóa từ `val`.
+- `detectors/`: `ufd_detector.py`, `npr_detector.py`, `mock_detector.py`, `run_inference.py`.
+- `data_pipeline/`: `download_genimage_subset.py`, `prepare_genimage.py`, `degradation.py`, `manifest_utils.py`, `sample_manifest.csv`, và 2 notebook Colab.
+- `evaluation/`: `threshold_tuning.py` (chỉ trên `val`), `metrics.py` (`test` + calibration `val`), `compare_models.py` (bảng 4 nhóm & trích mẫu lỗi).
