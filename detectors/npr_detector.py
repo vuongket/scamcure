@@ -49,7 +49,11 @@ IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 DEFAULT_CROP_SIZE = 224
 REPO_ROOT = Path(__file__).resolve().parent.parent
-COLAB_DRIVE_WEIGHTS_DIR = Path("/content/drive/MyDrive/ScamCure/weights")
+COLAB_DRIVE_WEIGHTS_CANDIDATES = (
+    Path("/content/drive/MyDrive/OPC | Team ScamCure/ScamCure Product/weights"),
+    Path("/content/drive/MyDrive/ScamCure Product/weights"),
+    Path("/content/drive/MyDrive/ScamCure/weights"),
+)
 
 
 def _conv3x3(in_planes: int, out_planes: int, stride: int = 1) -> nn.Conv2d:
@@ -212,8 +216,9 @@ def translate_duplicate(image: Image.Image, min_size: int = DEFAULT_CROP_SIZE) -
 
 def resolve_default_npr_weights_path() -> Path:
     """Ưu tiên lưu/đọc `NPR.pth` trên Google Drive chung nếu đang mount trên Colab."""
-    if COLAB_DRIVE_WEIGHTS_DIR.exists():
-        return COLAB_DRIVE_WEIGHTS_DIR / "NPR.pth"
+    for candidate_dir in COLAB_DRIVE_WEIGHTS_CANDIDATES:
+        if candidate_dir.exists():
+            return candidate_dir / "NPR.pth"
     return REPO_ROOT / "weights" / "NPR.pth"
 
 

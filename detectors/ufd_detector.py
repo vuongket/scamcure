@@ -39,13 +39,18 @@ OFFICIAL_FC_WEIGHTS_URL = (
 CLIP_ARCH_NAME = "ViT-L/14"
 CLIP_EMBED_DIM = 768
 REPO_ROOT = Path(__file__).resolve().parent.parent
-COLAB_DRIVE_WEIGHTS_DIR = Path("/content/drive/MyDrive/ScamCure/weights")
+COLAB_DRIVE_WEIGHTS_CANDIDATES = (
+    Path("/content/drive/MyDrive/OPC | Team ScamCure/ScamCure Product/weights"),
+    Path("/content/drive/MyDrive/ScamCure Product/weights"),
+    Path("/content/drive/MyDrive/ScamCure/weights"),
+)
 
 
 def resolve_default_ufd_weights_path() -> Path:
     """Ưu tiên lưu/đọc `fc_weights.pth` trên Google Drive chung nếu đang mount trên Colab."""
-    if COLAB_DRIVE_WEIGHTS_DIR.exists():
-        return COLAB_DRIVE_WEIGHTS_DIR / "fc_weights.pth"
+    for candidate_dir in COLAB_DRIVE_WEIGHTS_CANDIDATES:
+        if candidate_dir.exists():
+            return candidate_dir / "fc_weights.pth"
     return REPO_ROOT / "weights" / "fc_weights.pth"
 
 

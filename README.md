@@ -25,7 +25,8 @@ Nhóm chốt phạm vi **ảnh tĩnh** ổn định trước khi mở rộng b�
 ## 2. Lưu Trữ Dữ Liệu Có Nhãn/Nguồn, Trọng Số & Báo Cáo (Google Drive Chung)
 
 Toàn bộ ảnh, manifest, trọng số `.pth` và báo cáo đánh giá được lưu trữ tập trung tại:
-- **Google Drive nhóm (`ScamCure`):** [https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA](https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA)
+- **Thư mục dự án nhóm (`OPC | Team ScamCure`):** [https://drive.google.com/drive/folders/1QzXnvAk2DAXrBsrUel97S1bzYSKPOhSa](https://drive.google.com/drive/folders/1QzXnvAk2DAXrBsrUel97S1bzYSKPOhSa)
+- **Thư mục sản phẩm & dữ liệu (`OPC | Team ScamCure / ScamCure Product`):** [https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA](https://drive.google.com/drive/folders/1y1ARQ9EbJvJLC5mebjoYu7NKjiL291MA)
   - `demo_examples_20_12/`: **Bộ 10 ảnh ví dụ kiểm thử nhanh kèm nhãn, nguồn và kết quả thực tế (`demo_examples_manifest.csv`)** — gồm đủ các ca **Đúng**, **Sai (cảnh báo nhầm FP & bỏ lọt FN)** và **Chưa đủ cơ sở kết luận**.
   - `datasets/curated_v1/` (`2.399` ảnh gốc chuẩn hóa `512×512 JPEG q95`) & `datasets/degraded_v2/` (`9.596` ảnh biến thể nén/resize).
   - `manifests/`: `dataset_manifest_v1.csv`, `dataset_manifest_v2_degraded.csv` (10 cột chuẩn, giữ nguyên `group_id` và `split` cho mọi biến thể cùng ảnh), `audit_raw_v1.json`, `audit_curated_v1.json`.
