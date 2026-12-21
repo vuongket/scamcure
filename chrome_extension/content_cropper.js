@@ -161,7 +161,7 @@
 
   function verdictToneClass(text) {
     const s = String(text || "");
-    if (s.includes("Có dấu hiệu ảnh AI") && !s.includes("Bất đồng")) {
+    if (s.includes("Có dấu hiệu ảnh AI")) {
       return "tone-ai";
     }
     if (s.includes("Bất đồng") || s.includes("Chưa đủ cơ sở kết luận")) {
@@ -386,30 +386,43 @@
           const r = resp.result;
           const ufd = r.models && r.models.UFD;
           const npr = r.models && r.models.NPR;
+          const clipLp = r.models && r.models.CLIP_LP;
           const tone = verdictToneClass(r.consensus);
 
-          const modelCardHtml = (m, title) => {
+          const modelCardHtml = (m, title, fullSpan = false) => {
             if (!m) {
               return `<div class="model-card"><div class="model-name">${escapeHtml(title)}</div><div>Không bật</div></div>`;
             }
+            const spanStyle = fullSpan
+              ? "grid-column: 1 / -1; border-color: #38bdf8; background: #f0f9ff;"
+              : "";
+            const noteHtml = m.training_note
+              ? `<div style="color:#0369a1;font-size:10.3px;margin-top:2px;">${escapeHtml(m.training_note)}</div>`
+              : "";
             return `
-              <div class="model-card">
+              <div class="model-card" style="${spanStyle}">
                 <div class="model-name">${escapeHtml(title)} (${escapeHtml(m.device)})</div>
                 <div><strong>Kết luận:</strong> ${escapeHtml(m.verdict)}</div>
                 <div><strong>Điểm nghi ngờ:</strong> <code>${Number(m.score).toFixed(6)}</code></div>
                 <div style="color:#64748b;font-size:10.5px;">Ngưỡng: [${Number(m.thresholds.low).toFixed(4)}, ${Number(m.thresholds.high).toFixed(4)}]</div>
                 <div style="color:#475569;font-size:10.5px;">Model time: ${Number(m.model_latency_ms).toFixed(1)} ms</div>
+                ${noteHtml}
               </div>
             `;
           };
+
+          const clipLpBlock = clipLp
+            ? modelCardHtml(clipLp, "🧪 CLIP_LP (Thử nghiệm Đa nguồn & Crop)", true)
+            : "";
 
           resultSlot.innerHTML = `
             <div class="verdict-banner ${tone}">
               ${escapeHtml(r.consensus)}
             </div>
             <div class="model-grid">
-              ${modelCardHtml(ufd, "UFD (CLIP)")}
-              ${modelCardHtml(npr, "NPR (Pixel 2x2)")}
+              ${clipLpBlock}
+              ${modelCardHtml(ufd, "UFD gốc (ProGAN)")}
+              ${modelCardHtml(npr, "NPR gốc (Pixel 2x2)")}
             </div>
             <div class="latency-bar">
               <strong>Độ trễ thực tế yêu cầu này:</strong> Toàn trình Extension = <strong>${clientE2eMs} ms</strong>

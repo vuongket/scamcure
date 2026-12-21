@@ -94,6 +94,18 @@ def decode_cropped_base64_in_memory(
     return rgb, n_bytes
 
 
+def _merge_detector_thresholds(
+    detectors: Mapping[str, BaseDetector],
+    thresholds: Mapping[str, tuple[float, float]] | None = None,
+) -> dict[str, tuple[float, float]]:
+    base = dict(thresholds if thresholds is not None else load_thresholds())
+    for det in detectors.values():
+        vt = getattr(det, "val_thresholds", None)
+        if det.name not in base and isinstance(vt, tuple) and len(vt) == 2:
+            base[det.name] = (float(vt[0]), float(vt[1]))
+    return base
+
+
 def analyze_cropped_image_in_memory(
     image_base64: str,
     detectors: Mapping[str, BaseDetector],
@@ -103,12 +115,12 @@ def analyze_cropped_image_in_memory(
     """Chạy suy luận trên RAM cho ảnh crop từ Chrome Extension và trả về JSON kết quả chuẩn."""
     t_start = time.perf_counter()
     rgb_img, byte_len = decode_cropped_base64_in_memory(image_base64)
-    resolved_thresholds = thresholds if thresholds is not None else load_thresholds()
+    resolved_thresholds = _merge_detector_thresholds(detectors, thresholds)
 
     models_out: dict[str, Any] = {}
     verdicts: dict[str, str] = {}
 
-    for key in ("UFD", "NPR"):
+    for key in ("UFD", "NPR", "CLIP_LP"):
         det = detectors.get(key)
         if det is None:
             continue
@@ -125,22 +137,28 @@ def analyze_cropped_image_in_memory(
             thresholds=resolved_thresholds,
         )
         verdicts[key] = vd
-        models_out[key] = {
+        entry: dict[str, Any] = {
             "model": m_name,
             "device": str(getattr(det, "device", "cpu")),
             "score": round(sc, 6),
             "verdict": vd,
             "thresholds": {"low": low_t, "high": high_t},
             "model_latency_ms": round(lat, 2),
+            "is_experimental": key == "CLIP_LP",
         }
+        note = getattr(det, "training_note", None)
+        if note:
+            entry["training_note"] = str(note)
+        models_out[key] = entry
 
-    if "UFD" in verdicts and "NPR" in verdicts:
-        is_agreed = verdicts["UFD"] == verdicts["NPR"]
-        consensus = (
-            f"Đồng thuận: {verdicts['UFD']}"
-            if is_agreed
-            else f"Bất đồng (UFD: {verdicts['UFD']} | NPR: {verdicts['NPR']})"
-        )
+    unique_verdicts = set(verdicts.values())
+    if len(verdicts) >= 2 and len(unique_verdicts) == 1:
+        is_agreed = True
+        consensus = f"Đồng thuận ({len(verdicts)} mô hình): {next(iter(unique_verdicts))}"
+    elif len(verdicts) >= 2:
+        is_agreed = False
+        parts = [f"{k}: {v}" for k, v in verdicts.items()]
+        consensus = "Bất đồng (" + " | ".join(parts) + ")"
     elif verdicts:
         only_k, only_v = next(iter(verdicts.items()))
         is_agreed = True
@@ -199,7 +217,7 @@ def register_extension_api_routes(
     from starlette.responses import JSONResponse
     from starlette.routing import Route
 
-    thresholds = load_thresholds()
+    thresholds = _merge_detector_thresholds(detectors)
 
     async def _ext_health(request: Request) -> JSONResponse:
         if request.method == "OPTIONS":

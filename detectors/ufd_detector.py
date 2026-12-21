@@ -176,6 +176,7 @@ class UFDDetector(BaseDetector):
         self._fc = fc_layer.to(self.device)
         # Tiền xử lý chuẩn của CLIP: Resize(224, BICUBIC) -> CenterCrop(224) -> RGB -> ToTensor -> Normalize
         self._preprocess = clip_preprocess
+        self._last_single_cache: tuple[int, tuple[int, int], bytes, torch.Tensor] | None = None
 
         if warmup:
             self.warmup(num_runs=1)
@@ -198,6 +199,32 @@ class UFDDetector(BaseDetector):
                 _ = torch.sigmoid(self._fc(features))
         self._sync_device()
 
+    @staticmethod
+    def _image_fingerprint(image: Image.Image) -> tuple[int, tuple[int, int], bytes]:
+        thumb = image.resize((16, 16), Image.Resampling.NEAREST).convert("RGB")
+        return (id(image), image.size, thumb.tobytes())
+
+    def encode_single_feature(self, image: Image.Image) -> torch.Tensor:
+        """Trích xuất vector đặc trưng CLIP (1, 768) cho 1 ảnh, có cache 1 ảnh gần nhất để chia sẻ với CLIP_LP."""
+        fp = self._image_fingerprint(image)
+        cached = self._last_single_cache
+        if cached is not None and cached[1] == fp[1] and cached[2] == fp[2]:
+            return cached[3]
+
+        with torch.inference_mode():
+            tensor = self._preprocess_single(image).unsqueeze(0).to(self.device)
+            features = self._clip_model.encode_image(tensor).float()
+        self._last_single_cache = (fp[0], fp[1], fp[2], features)
+        return features
+
+    def encode_batch_features(self, images: Sequence[Image.Image]) -> torch.Tensor:
+        """Trích xuất ma trận đặc trưng CLIP (B, 768) cho 1 lô ảnh."""
+        with torch.inference_mode():
+            batch_tensor = torch.stack([self._preprocess_single(img) for img in images], dim=0).to(
+                self.device
+            )
+            return self._clip_model.encode_image(batch_tensor).float()
+
     def predict_single(self, image: Image.Image) -> PredictionResult:
         """Dự đoán Điểm nghi ngờ (`score`) cho 1 ảnh PIL.
 
@@ -209,6 +236,8 @@ class UFDDetector(BaseDetector):
         with torch.inference_mode():
             tensor = self._preprocess_single(image).unsqueeze(0).to(self.device)
             features = self._clip_model.encode_image(tensor).float()
+            fp = self._image_fingerprint(image)
+            self._last_single_cache = (fp[0], fp[1], fp[2], features)
             logit = self._fc(features).squeeze(-1)
             score = float(torch.sigmoid(logit).item())
 

@@ -56,10 +56,12 @@ async function initPopup() {
       lastSessionBox.classList.remove("hidden");
       const ufd = s.models && s.models.UFD;
       const npr = s.models && s.models.NPR;
+      const clipLp = s.models && s.models.CLIP_LP;
       lastSessionContent.innerHTML = `
         <div><strong>${escapeHtml(s.consensus)}</strong></div>
-        ${ufd ? `<div>• UFD: điểm nghi ngờ <code>${Number(ufd.score).toFixed(6)}</code></div>` : ""}
-        ${npr ? `<div>• NPR: điểm nghi ngờ <code>${Number(npr.score).toFixed(6)}</code></div>` : ""}
+        ${clipLp ? `<div>• <strong>CLIP_LP (Đa nguồn):</strong> <code>${Number(clipLp.score).toFixed(6)}</code></div>` : ""}
+        ${ufd ? `<div>• UFD (ProGAN): <code>${Number(ufd.score).toFixed(6)}</code></div>` : ""}
+        ${npr ? `<div>• NPR (Pixel): <code>${Number(npr.score).toFixed(6)}</code></div>` : ""}
         <div style="color:#64748b;font-size:10.5px;">Vùng cắt: ${s.image_size.width}×${s.image_size.height}px | Phản hồi API: ${s.sw_roundtrip_ms} ms</div>
       `;
     }

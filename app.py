@@ -73,15 +73,10 @@ def build_detectors(
     model_choice: str = "both",
     ufd_weights: str | Path | None = None,
     npr_weights: str | Path | None = None,
+    clip_lp_weights: str | Path | None = None,
     device: str | None = None,
 ) -> dict[str, BaseDetector]:
-    """Khởi tạo bộ phát hiện cho giao diện (`both` nạp cả `UFD` và `NPR`).
-
-    Hỗ trợ:
-    - `'both'` (mặc định Mốc 3): nạp song song `UFDDetector` và `NPRDetector`.
-    - `'ufd'` / `'npr'`: chỉ nạp 1 mô hình thật tương ứng (cột mô hình còn lại để N/A).
-    - `'mock'`: nạp cặp `MockDetector("UFD")` + `MockDetector("NPR")` để test nhanh không cần GPU.
-    """
+    """Khởi tạo bộ phát hiện cho giao diện (`both` nạp `UFD`, `NPR`, và tự nạp thêm `CLIP_LP` nếu đã train)."""
     choice = model_choice.strip().lower()
     if choice == "mock":
         return {
@@ -90,7 +85,7 @@ def build_detectors(
         }
 
     detectors: dict[str, BaseDetector] = {}
-    if choice in {"both", "ufd"}:
+    if choice in {"both", "all", "ufd", "clip_lp"}:
         from detectors.ufd_detector import UFDDetector
 
         detectors["UFD"] = UFDDetector(
@@ -98,7 +93,7 @@ def build_detectors(
             device=device,
             auto_download=True,
         )
-    if choice in {"both", "npr"}:
+    if choice in {"both", "all", "npr"}:
         from detectors.npr_detector import NPRDetector
 
         detectors["NPR"] = NPRDetector(
@@ -106,10 +101,32 @@ def build_detectors(
             device=device,
             auto_download=True,
         )
+    if choice in {"both", "all", "clip_lp"}:
+        from detectors.clip_lp_detector import (
+            CLIPLinearProbeDetector,
+            resolve_default_clip_lp_weights_path,
+        )
+
+        lp_path = (
+            Path(clip_lp_weights)
+            if clip_lp_weights is not None
+            else resolve_default_clip_lp_weights_path()
+        )
+        if lp_path is not None and lp_path.is_file():
+            detectors["CLIP_LP"] = CLIPLinearProbeDetector(
+                weights_path=lp_path,
+                shared_ufd=detectors.get("UFD"),  # type: ignore[arg-type]
+                device=device,
+            )
+            print(f"[OK] Đã kích hoạt thêm mô hình thử nghiệm CLIP_LP từ: {lp_path}")
+        elif choice == "clip_lp":
+            raise FileNotFoundError(
+                "Chưa tìm thấy clip_lp_weights.pth. Hãy chạy bước train CLIP_LP trước."
+            )
 
     if not detectors:
         raise ValueError(
-            f"Giá trị model_choice='{model_choice}' không hợp lệ (chọn: both, ufd, npr, mock)."
+            f"Giá trị model_choice='{model_choice}' không hợp lệ (chọn: both, ufd, npr, clip_lp, mock)."
         )
     return detectors
 
@@ -131,22 +148,42 @@ def build_detector(
 def get_model_thresholds(
     model_name: str,
     thresholds: Mapping[str, tuple[float, float]] | None = None,
+    detectors: Mapping[str, BaseDetector] | None = None,
 ) -> tuple[float, float]:
-    """Lấy cặp ngưỡng `(low, high)` đã khóa cho `model_name` từ `configs/thresholds.json`."""
-    resolved = thresholds if thresholds is not None else load_thresholds()
+    """Lấy cặp ngưỡng `(low, high)` đã khóa cho `model_name` (hỗ trợ cả `val_thresholds` của `CLIP_LP`)."""
+    resolved = dict(thresholds if thresholds is not None else load_thresholds())
+    if detectors is not None:
+        for det in detectors.values():
+            vt = getattr(det, "val_thresholds", None)
+            if det.name not in resolved and isinstance(vt, tuple) and len(vt) == 2:
+                resolved[det.name] = (float(vt[0]), float(vt[1]))
     return resolved.get(model_name, (DEFAULT_LOW_THRESHOLD, DEFAULT_HIGH_THRESHOLD))
 
 
+def _resolve_all_thresholds(
+    detectors: Mapping[str, BaseDetector],
+    thresholds: Mapping[str, tuple[float, float]] | None = None,
+) -> dict[str, tuple[float, float]]:
+    resolved = dict(thresholds if thresholds is not None else load_thresholds())
+    for det in detectors.values():
+        vt = getattr(det, "val_thresholds", None)
+        if det.name not in resolved and isinstance(vt, tuple) and len(vt) == 2:
+            resolved[det.name] = (float(vt[0]), float(vt[1]))
+    return resolved
+
+
 def compute_consensus_label(verdicts: Mapping[str, str]) -> str:
-    """Xác định trạng thái Đồng thuận / Bất đồng giữa `UFD` và `NPR`."""
-    if "UFD" in verdicts and "NPR" in verdicts:
-        v_ufd = verdicts["UFD"]
-        v_npr = verdicts["NPR"]
-        if v_ufd == v_npr:
-            return f"Đồng thuận: {v_ufd}"
-        return f"Bất đồng (UFD: {v_ufd} | NPR: {v_npr})"
-    only_model, only_verdict = next(iter(verdicts.items()))
-    return f"{only_model}: {only_verdict}"
+    """Xác định trạng thái Đồng thuận / Bất đồng giữa các mô hình đang bật."""
+    if not verdicts:
+        return "N/A"
+    if len(verdicts) == 1:
+        only_model, only_verdict = next(iter(verdicts.items()))
+        return f"{only_model}: {only_verdict}"
+    unique_v = set(verdicts.values())
+    if len(unique_v) == 1:
+        return f"Đồng thuận ({len(verdicts)} mô hình): {next(iter(unique_v))}"
+    parts = [f"{k}: {v}" for k, v in verdicts.items()]
+    return "Bất đồng (" + " | ".join(parts) + ")"
 
 
 def compute_fft_spectrum(image: Image.Image) -> Image.Image:
@@ -272,14 +309,14 @@ def analyze_single_dual(
         )
 
     rgb_image = image.convert("RGB")
-    resolved_thresholds = thresholds if thresholds is not None else load_thresholds()
+    resolved_thresholds = _resolve_all_thresholds(detectors, thresholds)
 
     verdicts: dict[str, str] = {}
     scores: dict[str, float] = {}
     latencies: dict[str, float] = {}
     compare_rows: list[list[Any]] = []
 
-    for key in ("UFD", "NPR"):
+    for key in ("UFD", "NPR", "CLIP_LP"):
         det = detectors.get(key)
         if det is None:
             continue
@@ -292,14 +329,17 @@ def analyze_single_dual(
             model_name=model_name,
             thresholds=resolved_thresholds,
         )
-        low_t, high_t = get_model_thresholds(model_name, resolved_thresholds)
+        low_t, high_t = get_model_thresholds(model_name, resolved_thresholds, detectors)
 
         verdicts[key] = verdict
         scores[key] = round(sc, 6)
         latencies[key] = round(lat, 2)
+        display_name = (
+            f"{model_name} (Thử nghiệm Đa nguồn)" if key == "CLIP_LP" else model_name
+        )
         compare_rows.append(
             [
-                model_name,
+                display_name,
                 round(sc, 6),
                 f"[{low_t:.6f}, {high_t:.6f}]",
                 verdict,
@@ -308,16 +348,20 @@ def analyze_single_dual(
         )
 
     consensus_str = compute_consensus_label(verdicts)
-    is_agreed = len(set(verdicts.values())) == 1 and len(verdicts) == 2
-    badge = "ĐỒNG THUẬN" if is_agreed else ("BẤT ĐỒNG" if len(verdicts) == 2 else "ĐƠN MÔ HÌNH")
+    is_agreed = len(set(verdicts.values())) == 1 and len(verdicts) >= 2
+    badge = "ĐỒNG THUẬN" if is_agreed else ("BẤT ĐỒNG" if len(verdicts) >= 2 else "ĐƠN MÔ HÌNH")
 
     detail_lines = [
         f"### Trạng thái đối chiếu: **{badge}** — {consensus_str}",
         f"- **Kích thước ảnh đầu vào:** `{rgb_image.width} x {rgb_image.height} px`",
-        "- **Quy tắc phân loại 3 mức (`configs/thresholds.json` chọn trên tập `val`):** "
+        "- **Quy tắc phân loại 3 mức (ngưỡng chọn trên tập `val`):** "
         f"`score <= low` → **{LABEL_NO_AI_SIGNAL}** | `score >= high` → **{LABEL_AI_SIGNAL}** | "
         f"`low < score < high` → **{LABEL_UNCERTAIN}**.",
     ]
+    if "CLIP_LP" in detectors:
+        lp_note = getattr(detectors["CLIP_LP"], "training_note", "")
+        if lp_note:
+            detail_lines.append(f"- **Mô hình thử nghiệm `CLIP_LP`:** {lp_note}")
     if not is_agreed and len(verdicts) == 2:
         detail_lines.append(
             "- **Gợi ý giải thích khi Bất đồng:** `UFD` dựa trên đặc trưng ngữ nghĩa mức cao của "
@@ -505,14 +549,14 @@ def compare_before_after_dual(
         resize_percent=resize_percent,
         crop_percent=crop_percent,
     )
-    resolved_thresholds = thresholds if thresholds is not None else load_thresholds()
+    resolved_thresholds = _resolve_all_thresholds(detectors, thresholds)
 
     rows: list[list[Any]] = []
     verdicts_orig: dict[str, str] = {}
     verdicts_deg: dict[str, str] = {}
     stability_notes: list[str] = []
 
-    for key in ("UFD", "NPR"):
+    for key in ("UFD", "NPR", "CLIP_LP"):
         det = detectors.get(key)
         if det is None:
             continue
@@ -578,10 +622,10 @@ def build_demo(
     else:
         active_detectors = build_detectors("both")
 
-    thresholds = load_thresholds()
+    thresholds = _resolve_all_thresholds(active_detectors)
     model_badges: list[str] = []
     for k, det in active_detectors.items():
-        low_t, high_t = get_model_thresholds(det.name, thresholds)
+        low_t, high_t = get_model_thresholds(det.name, thresholds, active_detectors)
         if isinstance(det, MockDetector):
             model_badges.append(f"`{k}` *(MockDetector, ngưỡng `[{low_t:.6f}, {high_t:.6f}]`)*")
         else:
