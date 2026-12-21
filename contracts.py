@@ -8,6 +8,10 @@ DEFAULT_LOW_THRESHOLD = 0.40
 DEFAULT_HIGH_THRESHOLD = 0.60
 DEFAULT_THRESHOLDS_PATH = Path(__file__).resolve().parent / "configs" / "thresholds.json"
 
+LABEL_AI_SIGNAL = "Có dấu hiệu ảnh AI"
+LABEL_NO_AI_SIGNAL = "Chưa phát hiện dấu hiệu AI theo mô hình này"
+LABEL_UNCERTAIN = "Chưa đủ cơ sở kết luận"
+
 MANIFEST_COLUMNS = [
     "image_id",
     "group_id",
@@ -71,8 +75,8 @@ def classify_with_uncertainty(
             low_thresh, high_thresh = resolved[model_name]
 
     if score >= high_thresh:
-        return "AI / Deepfake"
+        return LABEL_AI_SIGNAL
     if score <= low_thresh:
-        return "Ảnh thật"
-    return "Chưa đủ cơ sở kết luận"
+        return LABEL_NO_AI_SIGNAL
+    return LABEL_UNCERTAIN
 

@@ -31,6 +31,9 @@ from contracts import (
     BaseDetector,
     DEFAULT_HIGH_THRESHOLD,
     DEFAULT_LOW_THRESHOLD,
+    LABEL_AI_SIGNAL,
+    LABEL_NO_AI_SIGNAL,
+    LABEL_UNCERTAIN,
     classify_with_uncertainty,
     load_thresholds,
 )
@@ -269,29 +272,34 @@ def analyze_single_dual(
     detail_lines = [
         f"### Trạng thái đối chiếu: **{badge}** — {consensus_str}",
         f"- **Kích thước ảnh đầu vào:** `{rgb_image.width} x {rgb_image.height} px`",
-        "- **Quy tắc phân loại 3 mức (`configs/thresholds.json` đã khóa trên tập `val`):** "
-        "`score <= low` → **Ảnh thật** | `score >= high` → **AI / Deepfake** | "
-        "`low < score < high` → **Chưa đủ cơ sở kết luận**.",
+        "- **Quy tắc phân loại 3 mức (`configs/thresholds.json` chọn trên tập `val`):** "
+        f"`score <= low` → **{LABEL_NO_AI_SIGNAL}** | `score >= high` → **{LABEL_AI_SIGNAL}** | "
+        f"`low < score < high` → **{LABEL_UNCERTAIN}**.",
     ]
     if not is_agreed and len(verdicts) == 2:
         detail_lines.append(
             "- **Gợi ý giải thích khi Bất đồng:** `UFD` dựa trên đặc trưng ngữ nghĩa mức cao của "
-            "`CLIP:ViT-L/14` (bền vững hơn trước nén JPEG & resize), trong khi `NPR` kiểm tra tương quan "
-            "pixel lân cận `2x2` nên rất nhạy nếu ảnh đã từng bị thu phóng hoặc nén lại."
+            "`CLIP:ViT-L/14` (ổn định hơn trước nén JPEG & resize), trong khi `NPR` kiểm tra tương quan "
+            "pixel lân cận `2x2` và có độ nhạy rất khác nhau theo điều kiện tiền xử lý."
         )
 
-    if "AI / Deepfake" in verdicts.values():
+    if LABEL_AI_SIGNAL in verdicts.values():
         detail_lines.append(
-            "- **⚠️ Giới hạn kết luận:** Ảnh bị detector nghi ngờ **KHÔNG đủ cơ sở để kết luận một người "
-            "hoặc một giao dịch là lừa đảo** (mô hình vẫn có ~3.4%–4.0% tỷ lệ cảnh báo nhầm trên ảnh thật). "
-            "Cần kiểm chứng độc lập nguồn gốc ảnh, ngữ cảnh và thông tin giao dịch."
+            f"- **⚠️ Giới hạn kết luận khi `{LABEL_AI_SIGNAL}`:** Kết quả này **KHÔNG đồng nghĩa người dùng "
+            "hoặc giao dịch là lừa đảo** (mô hình vẫn có cảnh báo nhầm trên ảnh thật, ví dụ 4.03% tổng tập test "
+            "của UFD và lên tới 5.50% ở JPEG50 / 7.33% ở NPR JPEG90). Cần kiểm chứng độc lập nguồn gốc và giao dịch."
         )
-    else:
+    if LABEL_NO_AI_SIGNAL in verdicts.values() or LABEL_UNCERTAIN in verdicts.values():
         detail_lines.append(
-            "- **ℹ️ Giới hạn kết luận:** Điểm nghi ngờ thấp hoặc lưỡng lự **không bảo chứng một giao dịch "
-            "là an toàn** (một số ảnh AI thế hệ mới hoặc đã nén/chỉnh sửa mạnh vẫn có thể vượt qua detector). "
-            "Luôn xác minh thêm từ các nguồn độc lập."
+            f"- **⚠️ Giới hạn kết luận khi `{LABEL_NO_AI_SIGNAL}` / `{LABEL_UNCERTAIN}`:** Kết quả này "
+            "**KHÔNG xác nhận bức ảnh là ảnh thật hay giao dịch an toàn** — ảnh vẫn có thể được tạo hoặc chỉnh sửa "
+            "bằng AI (trên tập test GenImage, UFD bỏ sót 48.43% ảnh AI về nhánh chưa phát hiện và 39.00% chưa kết luận)."
         )
+    detail_lines.append(
+        "- **Phạm vi dữ liệu đã kiểm chứng:** Chỉ mới đánh giá trên tập con ảnh tổng hợp toàn phần **GenImage**; "
+        "**chưa kiểm chứng** trên toàn bộ deepfake khuôn mặt, ảnh chỉnh sửa cục bộ (ghép mặt/xóa vật thể), "
+        "giấy tờ giả hay các kịch bản lừa đảo thực tế."
+    )
 
     fft_img = compute_fft_spectrum(rgb_image) if show_fft else None
     return (
@@ -411,10 +419,10 @@ def analyze_batch_dual(
             c = counts_by_model[key]
             avg_lat = sum(float(x["latency_ms"]) for x in batch_preds[key]) / max(1, n_imgs)
             summary_lines.append(
-                f"- **`{key}`:** AI / Deepfake = **{c['AI / Deepfake']}** | "
-                f"Ảnh thật = **{c['Ảnh thật']}** | "
-                f"Chưa đủ cơ sở = **{c['Chưa đủ cơ sở kết luận']}** "
-                f"*(trung bình `{avg_lat:.2f} ms/ảnh`)*"
+                f"- **`{key}`:** {LABEL_AI_SIGNAL} = **{c[LABEL_AI_SIGNAL]}** | "
+                f"{LABEL_NO_AI_SIGNAL} = **{c[LABEL_NO_AI_SIGNAL]}** | "
+                f"{LABEL_UNCERTAIN} = **{c[LABEL_UNCERTAIN]}** "
+                f"*(throughput quy đổi batch: `{avg_lat:.2f} ms/ảnh`)*"
             )
     if dual_active:
         summary_lines.append(
@@ -424,8 +432,8 @@ def analyze_batch_dual(
     if skipped:
         summary_lines.append(f"- **File bỏ qua do lỗi đọc:** {', '.join(skipped)}")
     summary_lines.append(
-        "- **⚠️ Giới hạn sử dụng:** Kết quả nghi ngờ ảnh AI chỉ là tín hiệu hỗ trợ kiểm tra hình ảnh, "
-        "**không đủ cơ sở để kết luận một cá nhân hay giao dịch là lừa đảo**."
+        "- **⚠️ Giới hạn sử dụng:** Nhãn *Chưa phát hiện dấu hiệu AI* **không xác nhận ảnh thật hay giao dịch an toàn** "
+        "(ảnh vẫn có thể do AI tạo/chỉnh sửa); nhãn *Có dấu hiệu ảnh AI* **không đủ kết luận cá nhân hay giao dịch lừa đảo**."
     )
 
     return table_rows, "\n".join(summary_lines), tmp_file.name
@@ -503,6 +511,8 @@ def compare_before_after_dual(
         *stability_notes,
         f"- **Đối chiếu trước biến đổi:** {compute_consensus_label(verdicts_orig)}",
         f"- **Đối chiếu sau biến đổi:** {compute_consensus_label(verdicts_deg)}",
+        "- **⚠️ Lưu ý diễn giải:** Nhãn *Chưa phát hiện dấu hiệu AI theo mô hình này* không xác nhận ảnh thật; "
+        "nhãn *Có dấu hiệu ảnh AI* không đủ kết luận hành vi hay giao dịch lừa đảo.",
     ]
     return orig_rgb, deg_rgb, rows, "\n".join(summary_lines)
 
@@ -533,17 +543,21 @@ def build_demo(
                 f"**`{k}`** *(thiết bị: `{dev}`, ngưỡng khóa: `[{low_t:.6f}, {high_t:.6f}]`)*"
             )
 
-    with gr.Blocks(title="ScamCure — Phát hiện ảnh AI & Deepfake (UFD vs NPR)") as demo:
+    with gr.Blocks(title="ScamCure — Kiểm tra dấu hiệu ảnh tĩnh sinh bởi AI (UFD vs NPR)") as demo:
         gr.Markdown(
-            "# ScamCure — Phát Hiện Ảnh AI & Deepfake (`UFD` vs `NPR`)\n"
+            "# ScamCure — Thử Nghiệm Kiểm Tra Dấu Hiệu Ảnh Tĩnh Sinh Bởi AI (`UFD` vs `NPR`)\n"
             "Hệ thống đối chiếu song song: " + " | ".join(model_badges) + "\n\n"
-            "> **Lưu ý khoa học:** Con số đầu ra là **Điểm nghi ngờ** (`score`), "
-            "**không phải xác suất** ảnh giả đã hiệu chỉnh (đã kiểm chứng ECE trên tập `val`). "
-            "Các trường hợp nằm giữa ngưỡng `low` và `high` được gắn nhãn **Chưa đủ cơ sở kết luận**.\n>\n"
-            "> **⚠️ Giới hạn sử dụng quan trọng:** Ảnh bị detector nghi ngờ **KHÔNG đủ cơ sở để kết luận "
-            "một người dùng hoặc một giao dịch là lừa đảo** (hệ thống vẫn tồn tại tỷ lệ cảnh báo nhầm ~3.4%–4.0% "
-            "trên ảnh thật và có thể bỏ lọt ảnh AI tinh vi). Kết quả này chỉ là một tín hiệu kỹ thuật tham khảo; "
-            "người dùng cần kiểm chứng thêm nguồn gốc, ngữ cảnh và thông tin giao dịch thực tế."
+            "> **Lưu ý điểm số & Nhãn quyết định:** Con số đầu ra là **Điểm nghi ngờ** (`score`), "
+            "**không phải xác suất** đã hiệu chỉnh. Ba nhãn đầu ra gồm: **`Có dấu hiệu ảnh AI`**, "
+            "**`Chưa đủ cơ sở kết luận`**, và **`Chưa phát hiện dấu hiệu AI theo mô hình này`**.\n>\n"
+            "> **⚠️ Giới hạn phạm vi & Cảnh báo sử dụng bắt buộc:**\n"
+            "> 1. **Không xác nhận ảnh thật / giao dịch an toàn:** Nhãn *\"Chưa phát hiện dấu hiệu AI theo mô hình này\"* "
+            "**không có nghĩa bức ảnh chắc chắn là ảnh thật** — ảnh vẫn có thể được tạo hoặc chỉnh sửa bằng AI "
+            "(trên tập `test` GenImage, `UFD` chỉ phát hiện `12.57%` toàn lớp AI, bỏ sót `48.43%` về nhánh chưa phát hiện và `39.00%` chưa kết luận).\n"
+            "> 2. **Không kết luận lừa đảo:** Nhãn *\"Có dấu hiệu ảnh AI\"* **không đủ cơ sở kết luận một người hoặc giao dịch là lừa đảo** "
+            "(mô hình vẫn có cảnh báo nhầm trên ảnh thật).\n"
+            "> 3. **Phạm vi dữ liệu:** Mô hình chỉ mới đánh giá trên tập con ảnh tổng hợp toàn phần **GenImage** — "
+            "**không kiểm chứng** toàn bộ deepfake khuôn mặt, ảnh chỉnh sửa cục bộ, giấy tờ giả hoặc lừa đảo thực tế."
         )
 
         with gr.Tab("1. Kiểm tra 1 ảnh (UFD vs NPR)"):

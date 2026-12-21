@@ -40,7 +40,7 @@ except ModuleNotFoundError:
 
 
 def load_predictions_csv(csv_path: str | Path) -> list[dict[str, Any]]:
-    """Đọc file CSV dự đoán (`image_id,model,score,latency_ms`)."""
+    """Đọc file CSV dự đoán (`image_id,model,score,latency_ms[,device,batch_size]`)."""
     path = Path(csv_path)
     if not path.exists():
         raise FileNotFoundError(f"Không tìm thấy file dự đoán: {path}")
@@ -64,12 +64,17 @@ def load_predictions_csv(csv_path: str | Path) -> list[dict[str, Any]]:
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"Dòng {idx} trong '{path}': score không hợp lệ.") from exc
             latency = float(raw.get("latency_ms", 0.0) or 0.0)
+            raw_device = str(raw.get("device", "") or "").strip()
+            raw_bs = str(raw.get("batch_size", "") or "").strip()
+            batch_size = int(raw_bs) if raw_bs.isdigit() else None
             rows.append(
                 {
                     "image_id": img_id,
                     "model": model,
                     "score": score,
                     "latency_ms": latency,
+                    "device": raw_device if raw_device else "unspecified",
+                    "batch_size": batch_size,
                 }
             )
     if not rows:
@@ -185,8 +190,8 @@ def _evaluate_pair_on_val(
     high: float,
 ) -> dict[str, float]:
     """Tính các chỉ số trên `val` khớp chính xác quy tắc `classify_with_uncertainty`:
-    - `score >= high` -> AI / Deepfake (1)
-    - `score <= low`  -> Ảnh thật (0)
+    - `score >= high` -> Có dấu hiệu ảnh AI (1)
+    - `score <= low`  -> Chưa phát hiện dấu hiệu AI theo mô hình này (0)
     - `low < score < high` -> Chưa đủ cơ sở kết luận (-1)
     """
     n_total = len(y_true)

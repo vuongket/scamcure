@@ -1,16 +1,14 @@
-"""Đối chiếu trực tiếp `UFD` vs `NPR` trên cùng tập `test` theo bảng phân loại 4 nhóm.
+"""Đối chiếu trực tiếp `UFD` vs `NPR` trên cùng tập `test` (Ma trận 2×3 song song & Bảng 4 nhóm).
 
-Bốn nhóm đối chiếu chuẩn:
-1. `1_both_correct`          — (1) Cùng đúng
-2. `2_both_wrong`            — (2) Cùng sai (hoặc chưa kết luận đúng)
-3. `3_ufd_correct_npr_wrong` — (3) UFD đúng / NPR sai
-4. `4_npr_correct_ufd_wrong` — (4) NPR đúng / UFD sai
-
-Ngoài thống kê tổng thể và tách lớp theo `generator` / `degradation`, script xuất sẵn:
-- Danh sách toàn bộ các ca có ít nhất 1 mô hình sai (`error_cases_all_<split>.csv`).
-- Danh sách 20 mẫu lỗi tiêu biểu, phân tầng đa dạng giữa 3 nhóm lỗi (2, 3, 4), ưu tiên các ca
-  sai dứt khoát (hard False Positive / False Negative) để phục vụ trực tiếp phần phân tích lỗi
-  15–20 ảnh trong báo cáo Mốc 3 (`representative_errors_top20_<split>.csv`).
+Cập nhật theo phản biện của Thầy Bách:
+- Đồng bộ 3 nhãn quyết định chuẩn từ `contracts.py`:
+  `Có dấu hiệu ảnh AI`, `Chưa đủ cơ sở kết luận`, `Chưa phát hiện dấu hiệu AI theo mô hình này`.
+- Trình bày **Bảng đối chiếu Ma trận 2×3 song song (`UFD` vs `NPR`)** kèm `[95% CI]` theo cụm `group_id`
+  ngay đầu báo cáo để thấy rõ tỷ lệ phát hiện ảnh AI toàn lớp (`12.57%` vs `3.77%`), tỷ lệ ảnh AI
+  rơi về nhánh chưa phát hiện (`48.43%` vs `90.40%`), tỷ lệ lưỡng lự và `FPR` trên ảnh thật.
+- Tách bạch rõ trong bảng 4 nhóm (`Cùng khớp chiều nhãn`, `Cùng sai / lưỡng lự`, `UFD khớp / NPR lệch`,
+  `NPR khớp / UFD lệch`) giữa lớp **Ảnh thật (`0`)** và lớp **Ảnh AI (`1`)** để tránh đọc nhầm tỷ lệ
+  khớp trên lớp `real` thành khả năng phát hiện ảnh AI.
 """
 
 from __future__ import annotations
@@ -34,6 +32,7 @@ try:
         VERDICT_AI,
         VERDICT_REAL,
         VERDICT_UNCERTAIN,
+        compute_binary_metrics_with_abstention,
         join_manifest_and_predictions,
     )
     from evaluation.threshold_tuning import load_predictions_csv
@@ -49,6 +48,7 @@ except ModuleNotFoundError:
         VERDICT_AI,
         VERDICT_REAL,
         VERDICT_UNCERTAIN,
+        compute_binary_metrics_with_abstention,
         join_manifest_and_predictions,
     )
     from evaluation.threshold_tuning import load_predictions_csv
@@ -61,10 +61,10 @@ GROUP_KEYS = (
 )
 
 GROUP_LABELS = {
-    "1_both_correct": "(1) Cùng đúng",
-    "2_both_wrong": "(2) Cùng sai",
-    "3_ufd_correct_npr_wrong": "(3) UFD đúng / NPR sai",
-    "4_npr_correct_ufd_wrong": "(4) NPR đúng / UFD sai",
+    "1_both_correct": "(1) Cùng khớp chiều nhãn",
+    "2_both_wrong": "(2) Cùng sai hoặc chưa kết luận",
+    "3_ufd_correct_npr_wrong": "(3) UFD khớp / NPR sai-lưỡng lự",
+    "4_npr_correct_ufd_wrong": "(4) NPR khớp / UFD sai-lưỡng lự",
 }
 
 ERROR_CSV_COLUMNS = [
@@ -129,7 +129,6 @@ def _error_severity(
         elif outcome == "false_negative":
             margin += max(0.0, low_t - score)
         elif outcome == "abstained":
-            # Nếu lưỡng lự, lấy độ lệch về phía nhãn ngược lại
             margin += (1.0 - score) * 0.1 if true_lbl == 1 else score * 0.1
 
     return (hard, round(margin, 6))
@@ -149,7 +148,6 @@ def select_representative_errors(
         "3_ufd_correct_npr_wrong",
         "4_npr_correct_ufd_wrong",
     )
-    # Ưu tiên ảnh gốc (original) và lỗi cứng lên đầu mỗi bucket (group, generator, degradation)
     buckets: dict[str, dict[tuple[str, str], list[dict[str, Any]]]] = {
         g: defaultdict(list) for g in error_groups
     }
@@ -170,7 +168,6 @@ def select_representative_errors(
     selected: list[dict[str, Any]] = []
     seen_group_ids: set[str] = set()
 
-    # Phân bổ đều giữa 3 nhóm lỗi (ví dụ 20 mẫu -> ~7, 7, 6)
     quotas = {
         "2_both_wrong": top_k // 3 + (1 if top_k % 3 >= 1 else 0),
         "3_ufd_correct_npr_wrong": top_k // 3 + (1 if top_k % 3 >= 2 else 0),
@@ -181,7 +178,6 @@ def select_representative_errors(
         target_q = quotas[grp]
         if target_q <= 0 or not buckets[grp]:
             continue
-        # Sắp xếp key sao cho `original` được lấy trước rồi đến các mức biến thể
         ordered_keys = sorted(
             buckets[grp].keys(),
             key=lambda kd: (0 if kd[1] == "original" else 1, kd[0], kd[1]),
@@ -196,7 +192,6 @@ def select_representative_errors(
                 candidates = buckets[grp][kd]
                 while candidates:
                     cand = candidates.pop(0)
-                    # Ưu tiên mỗi ảnh gốc (`group_id`) chỉ xuất hiện 1 lần để 20 mẫu thật sự đa dạng
                     if cand["group_id"] in seen_group_ids:
                         continue
                     seen_group_ids.add(cand["group_id"])
@@ -205,7 +200,6 @@ def select_representative_errors(
                     made_progress = True
                     break
 
-    # Nếu vẫn chưa đủ `top_k`, bù thêm các ca nghiêm trọng nhất còn lại
     if len(selected) < top_k:
         chosen_img_ids = {r["image_id"] for r in selected}
         remaining = [r for r in error_rows if r["image_id"] not in chosen_img_ids]
@@ -231,39 +225,77 @@ def _summarize_counts(counter: Counter[str], total: int) -> dict[str, dict[str, 
     return out
 
 
+def _fmt_pct_ci(val: float | None, ci: Sequence[float] | None) -> str:
+    if val is None:
+        return "N/A"
+    if not ci or len(ci) != 2:
+        return f"{val:.2%}"
+    return f"{val:.2%} [{ci[0]:.2%}, {ci[1]:.2%}]"
+
+
 def _build_comparison_markdown(summary: Mapping[str, Any]) -> str:
     split = summary["split"]
     total = summary["total_samples"]
+    n_groups = summary["unique_groups_total"]
     ufd_t = summary["thresholds"]["UFD"]
     npr_t = summary["thresholds"]["NPR"]
+    u_m = summary["head_to_head_metrics"]["UFD"]
+    n_m = summary["head_to_head_metrics"]["NPR"]
+    u_cm = u_m["confusion_matrix_decided"]
+    n_cm = n_m["confusion_matrix_decided"]
+    u_ci = (u_m.get("ci95_cluster_bootstrap") or {}).get("metrics") or {}
+    n_ci = (n_m.get("ci95_cluster_bootstrap") or {}).get("metrics") or {}
 
     lines = [
-        f"# Báo Cáo Đối Chiếu 4 Nhóm: `UFD` vs `NPR` (Tập `{split}`)",
+        f"# Báo Cáo Đối Chiếu Song Song: `UFD` vs `NPR` (Tập `{split}`)",
         "",
-        f"- **Tổng số mẫu đối chiếu:** `{total}`",
-        f"- **Ngưỡng `UFD`:** `low = {ufd_t['low']:.6f}`, `high = {ufd_t['high']:.6f}`",
-        f"- **Ngưỡng `NPR`:** `low = {npr_t['low']:.6f}`, `high = {npr_t['high']:.6f}`",
-        f"- **Tỷ lệ 2 mô hình ra cùng kết luận (Đồng thuận):** `{summary['agreement_rate']:.2%}` (`{summary['agreement_count']}/{total}`)",
+        f"- **Đơn vị độc lập (`group_id`):** **`{n_groups}` cụm ảnh gốc** × các điều kiện = **`{total}` bản ghi**",
+        f"- **Ngưỡng đã khóa `UFD` (`val`):** `low = {ufd_t['low']:.6f}`, `high = {ufd_t['high']:.6f}`",
+        f"- **Ngưỡng đã khóa `NPR` (`val`):** `low = {npr_t['low']:.6f}`, `high = {npr_t['high']:.6f}`",
+        f"- **Tỷ lệ 2 mô hình ra cùng nhánh quyết định (Đồng thuận):** `{summary['agreement_rate']:.2%}` (`{summary['agreement_count']}/{total}`)",
         "",
-        "## 1. Bảng Phân Loại 4 Nhóm Tổng Thể",
+        "## 1. Đối Chiếu Trực Tiếp Ma Trận 2×3 & Chỉ Số Chính (`95% CI` theo cụm `group_id`)",
         "",
-        "| Nhóm phân loại | Số lượng mẫu | Tỷ lệ (%) | Trong đó: Lỗi cứng (không lưỡng lự) |",
-        "| :--- | ---: | ---: | ---: |",
+        "| Chỉ số đánh giá | `UFD` (`CLIP:ViT-L/14`) | `NPR` (`Pixel 2x2`) |",
+        "| :--- | ---: | ---: |",
+        f"| **ROC-AUC** (không phụ thuộc ngưỡng) | `{u_m['roc_auc']:.4f}` | `{n_m['roc_auc']:.4f}` |",
+        f"| **Average Precision (AP)** | `{u_m['average_precision']:.4f}` | `{n_m['average_precision']:.4f}` |",
+        f"| **Phát hiện AI toàn lớp (`TP / N_AI`)** | **`{u_cm['tp']}/{u_m['ai_samples']}` (`{_fmt_pct_ci(u_m['overall_ai_recall'], u_ci.get('overall_ai_recall'))}`)** | **`{n_cm['tp']}/{n_m['ai_samples']}` (`{_fmt_pct_ci(n_m['overall_ai_recall'], n_ci.get('overall_ai_recall'))}`)** |",
+        f"| **AI về nhánh chưa phát hiện (`FN / N_AI`)** | `{u_cm['fn']}/{u_m['ai_samples']}` (`{_fmt_pct_ci(u_m['fnr_ai_overall'], u_ci.get('fnr_ai_overall'))}`) | `{n_cm['fn']}/{n_m['ai_samples']}` (`{_fmt_pct_ci(n_m['fnr_ai_overall'], n_ci.get('fnr_ai_overall'))}`) |",
+        f"| **AI chưa kết luận (`Uncertain_AI / N_AI`)** | `{u_cm['uncertain_ai']}/{u_m['ai_samples']}` (`{_fmt_pct_ci(u_m['abstention_ai_rate'], u_ci.get('abstention_ai_rate'))}`) | `{n_cm['uncertain_ai']}/{n_m['ai_samples']}` (`{_fmt_pct_ci(n_m['abstention_ai_rate'], n_ci.get('abstention_ai_rate'))}`) |",
+        f"| **Cảnh báo nhầm ảnh thật (`FP / N_Real`)** | `{u_cm['fp']}/{u_m['real_samples']}` (`{_fmt_pct_ci(u_m['fpr_real_overall'], u_ci.get('fpr_real_overall'))}`) | `{n_cm['fp']}/{n_m['real_samples']}` (`{_fmt_pct_ci(n_m['fpr_real_overall'], n_ci.get('fpr_real_overall'))}`) |",
+        f"| **Ảnh thật không cảnh báo (`TN / N_Real`)** | `{u_cm['tn']}/{u_m['real_samples']}` (`{_fmt_pct_ci(u_m['tnr_real_overall'], u_ci.get('tnr_real_overall'))}`) | `{n_cm['tn']}/{n_m['real_samples']}` (`{_fmt_pct_ci(n_m['tnr_real_overall'], n_ci.get('tnr_real_overall'))}`) |",
+        f"| **Ảnh thật chưa kết luận (`Uncertain_Real / N_Real`)** | `{u_cm['uncertain_real']}/{u_m['real_samples']}` (`{_fmt_pct_ci(u_m['abstention_real_rate'], u_ci.get('abstention_real_rate'))}`) | `{n_cm['uncertain_real']}/{n_m['real_samples']}` (`{_fmt_pct_ci(n_m['abstention_real_rate'], n_ci.get('abstention_real_rate'))}`) |",
+        f"| **Độ phủ có kết luận (`Coverage`)** | `{_fmt_pct_ci(u_m['coverage'], u_ci.get('coverage'))}` | `{_fmt_pct_ci(n_m['coverage'], n_ci.get('coverage'))}` |",
+        f"| **Recall AI trên phần có kết luận (`Decided Recall`)** | `{u_m['decided_recall']:.2%}` | `{n_m['decided_recall']:.2%}` |",
+        f"| **Balanced Accuracy (toàn lớp / có kết luận)** | `{u_m['balanced_accuracy_overall']:.2%}` / `{u_m['balanced_accuracy_decided']:.2%}` | `{n_m['balanced_accuracy_overall']:.2%}` / `{n_m['balanced_accuracy_decided']:.2%}` |",
+        "",
+        "## 2. Bảng Phân Loại 4 Nhóm Đối Chiếu Tổng Thể & Theo Lớp Nhãn Thật",
+        "",
+        "> **Lưu ý đọc bảng:** Với ảnh thật (`0`), \"khớp chiều nhãn\" nghĩa là mô hình trả về *Chưa phát hiện dấu hiệu AI theo mô hình này* (`TN`). Với ảnh AI (`1`), \"khớp chiều nhãn\" nghĩa là mô hình trả về *Có dấu hiệu ảnh AI* (`TP`). Phần lớn ca thuộc nhóm `(1)` đến từ ảnh thật không bị cảnh báo nhầm, **không phải** do hai mô hình cùng bắt được nhiều ảnh AI — xem cột tách riêng **Trên Ảnh AI (`1`)** bên dưới.",
+        "",
+        "| Nhóm phân loại | Tổng mẫu (`%`) | Trên Ảnh thật (`0`) | Trên Ảnh AI (`1`) | Lỗi cứng (`FP` / `FN`) |",
+        "| :--- | ---: | ---: | ---: | ---: |",
     ]
     hard_by_grp = summary["hard_error_counts_by_group"]
+    by_class = summary["by_true_class"]
     for g_key in GROUP_KEYS:
         info = summary["four_groups_overall"][g_key]
+        r_info = by_class["real_0"][g_key]
+        a_info = by_class["ai_1"][g_key]
         hard_cnt = hard_by_grp.get(g_key, 0)
         lines.append(
-            f"| **{info['label']}** | {info['count']} | {info['ratio']:.2%} | {hard_cnt} |"
+            f"| **{info['label']}** | {info['count']} ({info['ratio']:.2%}) | "
+            f"{r_info['count']} ({r_info['ratio']:.2%}) | "
+            f"{a_info['count']} ({a_info['ratio']:.2%}) | {hard_cnt} |"
         )
 
     lines.extend(
         [
             "",
-            "## 2. Phân Bố 4 Nhóm Theo Từng `generator`",
+            "## 3. Phân Bố 4 Nhóm Theo Từng Nguồn `generator`",
             "",
-            "| Generator | Tổng | (1) Cùng đúng | (2) Cùng sai | (3) UFD đúng / NPR sai | (4) NPR đúng / UFD sai |",
+            f"| Generator | Tổng | {GROUP_LABELS['1_both_correct']} | {GROUP_LABELS['2_both_wrong']} | {GROUP_LABELS['3_ufd_correct_npr_wrong']} | {GROUP_LABELS['4_npr_correct_ufd_wrong']} |",
             "| :--- | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
@@ -280,9 +312,9 @@ def _build_comparison_markdown(summary: Mapping[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 3. Phân Bố 4 Nhóm Theo Từng Mức `degradation`",
+            "## 4. Phân Bố 4 Nhóm Theo Từng Điều Kiện `degradation`",
             "",
-            "| Degradation | Tổng | (1) Cùng đúng | (2) Cùng sai | (3) UFD đúng / NPR sai | (4) NPR đúng / UFD sai |",
+            f"| Điều kiện | Tổng | {GROUP_LABELS['1_both_correct']} | {GROUP_LABELS['2_both_wrong']} | {GROUP_LABELS['3_ufd_correct_npr_wrong']} | {GROUP_LABELS['4_npr_correct_ufd_wrong']} |",
             "| :--- | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
@@ -316,6 +348,8 @@ def compare_ufd_and_npr(
     split: str = "test",
     top_k_errors: int = 20,
     output_dir: Path | None = None,
+    n_bootstrap: int = 1000,
+    bootstrap_seed: int = 42,
 ) -> dict[str, Any]:
     """Đối chiếu kết quả `UFD` và `NPR` trên cùng `split` và xuất báo cáo + mẫu lỗi."""
     ufd_name, ufd_joined = join_manifest_and_predictions(
@@ -333,23 +367,48 @@ def compare_ufd_and_npr(
         if req_model not in thresholds:
             raise KeyError(f"Thiếu ngưỡng của '{req_model}' trong configs/thresholds.json.")
 
+    ufd_head = compute_binary_metrics_with_abstention(
+        ufd_joined,
+        model_name="UFD",
+        thresholds=thresholds,
+        compute_ci=True,
+        n_bootstrap=n_bootstrap,
+        bootstrap_seed=bootstrap_seed,
+    )
+    npr_head = compute_binary_metrics_with_abstention(
+        npr_joined,
+        model_name="NPR",
+        thresholds=thresholds,
+        compute_ci=True,
+        n_bootstrap=n_bootstrap,
+        bootstrap_seed=bootstrap_seed,
+    )
+
     npr_by_id = {str(r["image_id"]): r for r in npr_joined}
 
     overall_counts: Counter[str] = Counter()
+    real_class_counts: Counter[str] = Counter()
+    ai_class_counts: Counter[str] = Counter()
     hard_error_counts: Counter[str] = Counter()
     by_gen_counts: dict[str, Counter[str]] = defaultdict(Counter)
     by_deg_counts: dict[str, Counter[str]] = defaultdict(Counter)
     agreement_count = 0
     error_rows: list[dict[str, Any]] = []
+    seen_groups: set[str] = set()
 
     for u_row in ufd_joined:
         img_id = str(u_row["image_id"])
+        gid = str(u_row.get("group_id") or img_id).strip()
+        seen_groups.add(gid)
+
         n_row = npr_by_id.get(img_id)
         if n_row is None:
             raise ValueError(f"Không tìm thấy image_id='{img_id}' trong dự đoán NPR.")
 
         true_lbl = int(u_row["true_label"])
-        true_verdict = VERDICT_AI if true_lbl == 1 else VERDICT_REAL
+        true_verdict = (
+            "Nhãn thật: Ảnh AI (1)" if true_lbl == 1 else "Nhãn thật: Ảnh thật (0)"
+        )
 
         u_score = float(u_row["score"])
         n_score = float(n_row["score"])
@@ -370,7 +429,6 @@ def compare_ufd_and_npr(
         if u_verdict == n_verdict:
             agreement_count += 1
 
-        # Lỗi cứng: mô hình sai thuộc nhóm kết luận ngược hẳn (FP hoặc FN), không phải lưỡng lự
         is_hard_error = (
             u_outcome in {"false_positive", "false_negative"}
             or n_outcome in {"false_positive", "false_negative"}
@@ -379,6 +437,10 @@ def compare_ufd_and_npr(
         gen = str(u_row["generator"]).strip()
         deg = str(u_row["degradation"]).strip()
         overall_counts[grp] += 1
+        if true_lbl == 0:
+            real_class_counts[grp] += 1
+        else:
+            ai_class_counts[grp] += 1
         by_gen_counts[gen][grp] += 1
         by_deg_counts[deg][grp] += 1
         if is_hard_error:
@@ -390,7 +452,7 @@ def compare_ufd_and_npr(
                     "group": grp,
                     "group_label": GROUP_LABELS[grp],
                     "image_id": img_id,
-                    "group_id": str(u_row["group_id"]),
+                    "group_id": gid,
                     "filepath": str(u_row["filepath"]),
                     "generator": gen,
                     "degradation": deg,
@@ -408,6 +470,8 @@ def compare_ufd_and_npr(
             )
 
     total_samples = len(ufd_joined)
+    n_real_total = sum(real_class_counts.values())
+    n_ai_total = sum(ai_class_counts.values())
     error_rows.sort(key=lambda r: _error_severity(r, thresholds), reverse=True)
     rep_errors = select_representative_errors(
         error_rows, thresholds=thresholds, top_k=top_k_errors
@@ -422,14 +486,23 @@ def compare_ufd_and_npr(
 
     summary: dict[str, Any] = {
         "split": split,
+        "unique_groups_total": len(seen_groups),
         "total_samples": total_samples,
         "thresholds": {
             "UFD": {"low": thresholds["UFD"][0], "high": thresholds["UFD"][1]},
             "NPR": {"low": thresholds["NPR"][0], "high": thresholds["NPR"][1]},
         },
+        "head_to_head_metrics": {
+            "UFD": ufd_head,
+            "NPR": npr_head,
+        },
         "agreement_count": agreement_count,
         "agreement_rate": round(agreement_count / max(1, total_samples), 4),
         "four_groups_overall": _summarize_counts(overall_counts, total_samples),
+        "by_true_class": {
+            "real_0": _summarize_counts(real_class_counts, n_real_total),
+            "ai_1": _summarize_counts(ai_class_counts, n_ai_total),
+        },
         "hard_error_counts_by_group": dict(hard_error_counts),
         "by_generator": {
             g: _summarize_counts(cnt, sum(cnt.values()))
@@ -465,7 +538,7 @@ def compare_ufd_and_npr(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Đối chiếu kết quả UFD vs NPR theo bảng 4 nhóm và xuất danh sách ảnh lỗi tiêu biểu."
+        description="Đối chiếu kết quả UFD vs NPR theo ma trận 2×3 song song, bảng 4 nhóm và xuất danh sách ảnh lỗi tiêu biểu."
     )
     parser.add_argument(
         "--manifest-csv",
@@ -507,7 +580,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--output-dir",
         type=Path,
         required=True,
-        help="Thư mục lưu bảng 4 nhóm và danh sách mẫu lỗi CSV (vd: .../outputs/reports).",
+        help="Thư mục lưu bảng đối chiếu và danh sách mẫu lỗi CSV (vd: .../outputs/reports).",
+    )
+    parser.add_argument(
+        "--n-bootstrap",
+        type=int,
+        default=1000,
+        help="Số lần lấy mẫu lại cụm group_id để ước lượng 95%% CI (mặc định: 1000).",
+    )
+    parser.add_argument(
+        "--bootstrap-seed",
+        type=int,
+        default=42,
+        help="Random seed cố định cho cluster bootstrap (mặc định: 42).",
     )
     args = parser.parse_args(argv)
 
@@ -524,10 +609,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         split=args.split,
         top_k_errors=args.top_k_errors,
         output_dir=args.output_dir,
+        n_bootstrap=args.n_bootstrap,
+        bootstrap_seed=args.bootstrap_seed,
     )
 
     print("\n" + _build_comparison_markdown(result["summary"]))
-    print(f"[OK] Đã xuất báo cáo 4 nhóm & danh sách mẫu lỗi tại: {args.output_dir}")
+    print(f"[OK] Đã xuất báo cáo đối chiếu & danh sách mẫu lỗi tại: {args.output_dir}")
     return 0
 
 

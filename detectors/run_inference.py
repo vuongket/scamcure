@@ -1,20 +1,17 @@
 """Chạy suy luận hàng loạt (batch inference) trên manifest CSV cho mọi `BaseDetector`.
 
 Đọc `dataset_manifest_v*.csv`, nạp ảnh từ `--dataset-root`, gọi `detector.predict_batch`
-theo từng lô (`--batch-size`) và ghi kết quả chuẩn 4 cột ra `--output-csv`:
-    image_id,model,score,latency_ms
+theo từng lô (`--batch-size`) và ghi kết quả chuẩn 6 cột ra `--output-csv`:
+    image_id,model,score,latency_ms,device,batch_size
 
-File CSV đầu ra này dùng trực tiếp cho các bước ở `evaluation/`:
-- `evaluation/threshold_tuning.py` (chỉ đọc các dòng `split == "val"`).
-- `evaluation/metrics.py` và `evaluation/compare_models.py` (đánh giá trên `split == "test"`).
-
-Ví dụ chạy trên Google Colab GPU:
-    python detectors/run_inference.py \
-        --model ufd \
-        --manifest-csv /content/drive/MyDrive/ScamCure/manifests/dataset_manifest_v1.csv \
-        --dataset-root /content/drive/MyDrive/ScamCure/datasets/curated_v1 \
-        --output-csv /content/drive/MyDrive/ScamCure/outputs/preds/preds_ufd_v1.csv \
-        --batch-size 32
+Lưu ý phương pháp đo `latency_ms`:
+- `latency_ms` trong chạy hàng loạt là **throughput quy đổi từ batch** (`total_batch_ms / actual_batch_size`,
+  đã bao gồm tiền xử lý + suy luận và `torch.cuda.synchronize()` trên GPU sau bước warm-up),
+  **không đồng nhất với latency 1 yêu cầu đơn lẻ trên giao diện UI**.
+- Để đo riêng latency 1 ảnh trên UI và đối chiếu CPU vs GPU, dùng thêm `evaluation/benchmark_latency.py`.
+- Khi dùng `--reuse-preds-csv`, nếu file cũ chạy trên thiết bị khác (ví dụ CPU vs CUDA), script sẽ
+  gắn nhãn `device` riêng cho các dòng tái sử dụng và in cảnh báo tách thống kê theo từng `device`
+  để không gộp chung `mean` / `p95` giữa hai phần cứng.
 """
 
 from __future__ import annotations
@@ -22,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from collections import defaultdict
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -36,7 +34,30 @@ except ModuleNotFoundError:
     from contracts import BaseDetector, PredictionResult
     from data_pipeline.manifest_utils import load_manifest, validate_manifest
 
-PREDICTION_CSV_COLUMNS = ["image_id", "model", "score", "latency_ms"]
+PREDICTION_CSV_COLUMNS = [
+    "image_id",
+    "model",
+    "score",
+    "latency_ms",
+    "device",
+    "batch_size",
+]
+
+
+def _resolve_device_label(detector: BaseDetector) -> str:
+    dev = getattr(detector, "device", "cpu")
+    dev_str = str(dev).strip()
+    if dev_str.startswith("cuda"):
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                idx = dev.index if hasattr(dev, "index") and dev.index is not None else 0
+                gpu_name = torch.cuda.get_device_name(idx).replace(",", " ").strip()
+                return f"cuda:{gpu_name}"
+        except Exception:  # noqa: BLE001
+            pass
+    return dev_str or "cpu"
 
 
 def create_detector(
@@ -71,7 +92,7 @@ def _load_reusable_predictions(
     csv_path: str | Path,
     expected_model_name: str,
 ) -> dict[str, dict[str, Any]]:
-    """Đọc các dòng dự đoán đã chạy trước đó (vd: `preds_ufd_v1.csv`) để tái sử dụng."""
+    """Đọc các dòng dự đoán đã chạy trước đó để tái sử dụng, giữ nguyên thông tin `device` cũ."""
     path = Path(csv_path)
     if not path.exists():
         raise FileNotFoundError(f"Không tìm thấy file --reuse-preds-csv: {path}")
@@ -84,11 +105,24 @@ def _load_reusable_predictions(
             if model_val != expected_model_name:
                 continue
             img_id = str(row["image_id"]).strip()
+            lat_val = float(row["latency_ms"])
+            raw_dev = str(row.get("device", "") or "").strip()
+            if not raw_dev:
+                # Phân biệt rõ dòng tái sử dụng từ CSV cũ chưa ghi cột `device`
+                raw_dev = (
+                    "reused_legacy_cpu_suspected"
+                    if lat_val > 500.0
+                    else "reused_legacy_unspecified"
+                )
+            raw_bs = str(row.get("batch_size", "") or "").strip()
+            bs_val: int | str = int(raw_bs) if raw_bs.isdigit() else ""
             cached[img_id] = {
                 "image_id": img_id,
                 "model": model_val,
                 "score": float(row["score"]),
-                "latency_ms": float(row["latency_ms"]),
+                "latency_ms": lat_val,
+                "device": raw_dev,
+                "batch_size": bs_val,
             }
     return cached
 
@@ -118,6 +152,7 @@ def run_manifest_inference(
             f"Không có dòng manifest nào khớp với split='{split_filter}'."
         )
 
+    current_device_label = _resolve_device_label(detector)
     reused_map: dict[str, dict[str, Any]] = {}
     if reuse_preds_csv is not None:
         reused_map = _load_reusable_predictions(reuse_preds_csv, detector.name)
@@ -127,10 +162,23 @@ def run_manifest_inference(
     ]
     if reused_map:
         reused_hit = len(target_rows) - len(pending_rows)
-        print(
-            f"[INFO] Tái sử dụng {reused_hit}/{len(target_rows)} dự đoán có sẵn từ "
-            f"'{reuse_preds_csv}'; chỉ cần suy luận thêm {len(pending_rows)} ảnh mới."
+        reused_devs = sorted(
+            {
+                reused_map[str(r["image_id"]).strip()]["device"]
+                for r in target_rows
+                if str(r["image_id"]).strip() in reused_map
+            }
         )
+        print(
+            f"[INFO] Tái sử dụng {reused_hit}/{len(target_rows)} dự đoán từ '{reuse_preds_csv}' "
+            f"(device cũ: {reused_devs}); suy luận thêm {len(pending_rows)} ảnh trên '{current_device_label}'."
+        )
+        if pending_rows and any(d != current_device_label for d in reused_devs):
+            print(
+                "[CẢNH BÁO LATENCY] File đầu ra đang kết hợp dự đoán từ hai thiết bị/lần chạy khác nhau! "
+                "Điểm nghi ngờ (score) vẫn hợp lệ, nhưng KHÔNG dùng mean/p95 gộp toàn file để báo cáo latency; "
+                "hãy đọc bảng tách theo cột `device` hoặc chạy lại toàn bộ không dùng --reuse-preds-csv khi đo tốc độ."
+            )
 
     # Bỏ qua lượt chạy đầu (warm-up) bằng 1 batch thật để ổn định bộ nhớ đệm & GPU clock
     if warmup_batches > 0 and pending_rows:
@@ -169,6 +217,7 @@ def run_manifest_inference(
                 f"Số kết quả trả về ({len(preds)}) không khớp kích thước batch ({len(chunk)})."
             )
 
+        actual_bs = len(chunk)
         for row, pred in zip(chunk, preds):
             img_id = str(row["image_id"]).strip()
             computed_map[img_id] = {
@@ -176,6 +225,8 @@ def run_manifest_inference(
                 "model": str(pred["model"]),
                 "score": float(pred["score"]),
                 "latency_ms": float(pred["latency_ms"]),
+                "device": current_device_label,
+                "batch_size": actual_bs,
             }
 
     output_records = [
@@ -196,21 +247,39 @@ def _format_summary(records: Sequence[dict[str, Any]], output_csv: Path) -> str:
     scores = np.asarray([r["score"] for r in records], dtype=np.float64)
     latencies = np.asarray([r["latency_ms"] for r in records], dtype=np.float64)
     model_name = records[0]["model"] if records else "N/A"
-    return (
-        f"\n=== KẾT QUẢ SUY LUẬN HÀNG LOẠT ({model_name}) ===\n"
-        f"- Tổng số ảnh đã chạy: {len(records)}\n"
-        f"- File kết quả CSV:    {output_csv}\n"
+
+    by_dev: dict[str, list[float]] = defaultdict(list)
+    for r in records:
+        dev = str(r.get("device", "unspecified") or "unspecified")
+        by_dev[dev].append(float(r["latency_ms"]))
+
+    lines = [
+        f"\n=== KẾT QUẢ SUY LUẬN HÀNG LOẠT ({model_name}) ===",
+        f"- Tổng số ảnh đã chạy: {len(records)}",
+        f"- File kết quả CSV:    {output_csv}",
         f"- Điểm nghi ngờ (score): min={scores.min():.4f} | "
-        f"median={float(np.median(scores)):.4f} | max={scores.max():.4f}\n"
-        f"- Latency (ms/ảnh):      mean={latencies.mean():.2f} | "
+        f"median={float(np.median(scores)):.4f} | max={scores.max():.4f}",
+        f"- Throughput quy đổi batch toàn file (ms/ảnh): mean={latencies.mean():.2f} | "
         f"p50={float(np.percentile(latencies, 50)):.2f} | "
-        f"p95={float(np.percentile(latencies, 95)):.2f}"
-    )
+        f"p95={float(np.percentile(latencies, 95)):.2f}",
+    ]
+    for dev, vals in sorted(by_dev.items()):
+        arr = np.asarray(vals, dtype=np.float64)
+        lines.append(
+            f"  + [{dev}] (n={arr.size}): mean={arr.mean():.2f} ms | "
+            f"p50={float(np.percentile(arr, 50)):.2f} ms | "
+            f"p95={float(np.percentile(arr, 95)):.2f} ms"
+        )
+    if len(by_dev) > 1:
+        lines.append(
+            "  [!] LƯU Ý: Có >1 thiết bị trong cùng CSV — chỉ dùng số liệu đã tách theo từng [device] ở trên!"
+        )
+    return "\n".join(lines)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Chạy suy luận hàng loạt trên dataset_manifest.csv và xuất CSV dự đoán."
+        description="Chạy suy luận hàng loạt trên dataset_manifest.csv và xuất CSV dự đoán kèm device & batch_size."
     )
     parser.add_argument(
         "--model",
@@ -235,7 +304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--output-csv",
         type=Path,
         required=True,
-        help="Đường dẫn lưu file CSV kết quả dự đoán (image_id,model,score,latency_ms).",
+        help="Đường dẫn lưu file CSV kết quả dự đoán (image_id,model,score,latency_ms,device,batch_size).",
     )
     parser.add_argument(
         "--weights-path",
@@ -292,7 +361,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         weights_path=args.weights_path,
         device=args.device,
     )
-    dev_info = getattr(detector, "device", "cpu")
+    dev_info = _resolve_device_label(detector)
     ckpt_info = getattr(detector, "weights_path", "N/A")
     print(f"[OK] Đã nạp {detector.name} | device={dev_info} | weights={ckpt_info}")
 
