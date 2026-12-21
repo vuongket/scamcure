@@ -1101,7 +1101,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--split",
-        choices=("test", "val"),
+        choices=("test", "val", "dev"),
         default="test",
         help="Tập dữ liệu cần đánh giá (mặc định: test — chỉ chạy với ngưỡng đã khóa từ val).",
     )

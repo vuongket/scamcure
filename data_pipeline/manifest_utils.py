@@ -21,7 +21,7 @@ except ModuleNotFoundError:  # Cho phép chạy trực tiếp file script từ t
     from contracts import MANIFEST_COLUMNS
 
 VALID_LABELS = {0, 1}
-VALID_SPLITS = {"val", "test"}
+VALID_SPLITS = {"dev", "val", "test"}
 REAL_GENERATOR_NAME = "real"
 REQUIRED_STR_COLUMNS = (
     "image_id",
@@ -109,6 +109,7 @@ def validate_manifest(
     rows: Sequence[Mapping[str, Any]],
     dataset_root: str | Path | None = None,
     require_both_splits: bool = False,
+    enforce_disjoint_generators: bool = True,
 ) -> list[str]:
     """Kiểm tra tự động toàn bộ quy tắc hợp đồng và chống rò rỉ dữ liệu.
 
@@ -217,16 +218,19 @@ def validate_manifest(
                 f"Không nhất quán group_id '{group_id}': có nhiều generator {sorted(gen_set)}."
             )
 
-    # Kiểm tra rò rỉ generator giữa val và test
-    leaked_generators = split_ai_generators["val"] & split_ai_generators["test"]
-    if leaked_generators:
-        errors.append(
-            "Rò rỉ generator giữa val và test: các generator AI sau xuất hiện ở cả hai tập "
-            f"{sorted(leaked_generators)}. Hãy chia split hoàn toàn theo generator."
-        )
+    # Kiểm tra rò rỉ generator giữa val và test (mặc định bật cho bài toán cross-generator GenImage;
+    # có thể tắt có kiểm soát khi đánh giá bộ đa nguồn chia theo group_id dev/val/test)
+    if enforce_disjoint_generators:
+        leaked_generators = split_ai_generators["val"] & split_ai_generators["test"]
+        if leaked_generators:
+            errors.append(
+                "Rò rỉ generator giữa val và test: các generator AI sau xuất hiện ở cả hai tập "
+                f"{sorted(leaked_generators)}. Hãy chia split theo generator hoặc truyền "
+                "--allow-shared-generators khi dùng bộ đa nguồn chia theo group_id."
+            )
 
     if require_both_splits:
-        missing_splits = VALID_SPLITS - splits_present
+        missing_splits = {"val", "test"} - splits_present
         if missing_splits:
             errors.append(f"Manifest thiếu split bắt buộc: {sorted(missing_splits)}.")
 

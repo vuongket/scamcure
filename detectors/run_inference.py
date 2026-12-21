@@ -326,9 +326,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--split",
-        choices=("all", "val", "test"),
+        choices=("all", "dev", "val", "test"),
         default="all",
         help="Chỉ chạy trên một split cụ thể hoặc toàn bộ manifest (mặc định: all).",
+    )
+    parser.add_argument(
+        "--allow-shared-generators",
+        action="store_true",
+        help="Cho phép cùng 1 generator xuất hiện ở nhiều split (khi đã chia độc lập theo group_id cho bộ nguồn mới).",
     )
     parser.add_argument(
         "--warmup-batches",
@@ -348,7 +353,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     rows = load_manifest(args.manifest_csv)
-    errors = validate_manifest(rows, dataset_root=args.dataset_root)
+    has_dev_split = any(str(r.get("split", "")).strip() == "dev" for r in rows)
+    errors = validate_manifest(
+        rows,
+        dataset_root=args.dataset_root,
+        enforce_disjoint_generators=not (args.allow_shared_generators or has_dev_split),
+    )
     if errors:
         joined = "\n  - ".join(errors[:10])
         raise RuntimeError(

@@ -165,15 +165,49 @@ def compute_fft_spectrum(image: Image.Image) -> Image.Image:
     return Image.fromarray(norm, mode="L").convert("RGB")
 
 
+def _discover_demo_example_paths() -> list[list[Any]]:
+    """Tự động tìm thư mục `demo_examples_20_12` (nếu có) để tạo nút thử nhanh minh họa định tính."""
+    here = Path(__file__).resolve().parent
+    candidates = (
+        here / "demo_examples_20_12",
+        here.parent / "demo_examples_20_12",
+        Path("/content/drive/MyDrive/OPC | Team ScamCure/ScamCure Product/demo_examples_20_12"),
+        Path("/content/drive/MyDrive/ScamCure Product/demo_examples_20_12"),
+        Path("/content/drive/MyDrive/ScamCure/demo_examples_20_12"),
+    )
+    for folder in candidates:
+        if folder.is_dir():
+            imgs = sorted(
+                p
+                for p in folder.iterdir()
+                if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+            )
+            if imgs:
+                return [[str(p), False] for p in imgs[:10]]
+    return []
+
+
 def apply_image_transform(
     image: Image.Image,
     enable_jpeg: bool = True,
     jpeg_quality: int = 75,
     resize_percent: int = 100,
+    crop_percent: int = 100,
 ) -> tuple[Image.Image, str]:
-    """Áp dụng resize (chẵn pixel) và/hoặc nén JPEG bằng Pillow để mô phỏng độ bền."""
+    """Áp dụng cắt vùng (crop/screenshot PNG), resize (chẵn pixel) và/hoặc nén JPEG bằng Pillow."""
     transformed = image.convert("RGB")
     ops: list[str] = []
+
+    if crop_percent < 100:
+        c_scale = max(0.3, min(1.0, crop_percent / 100.0))
+        cw = max(16, int(round(transformed.width * c_scale)))
+        ch = max(16, int(round(transformed.height * c_scale)))
+        cw = cw if cw % 2 == 0 else cw - 1
+        ch = ch if ch % 2 == 0 else ch - 1
+        left = max(0, (transformed.width - cw) // 2)
+        top = max(0, (transformed.height - ch) // 2)
+        transformed = transformed.crop((left, top, left + cw, top + ch))
+        ops.append(f"Crop trung tâm {crop_percent}% ({cw}x{ch})")
 
     if resize_percent < 100:
         scale = max(0.1, min(1.0, resize_percent / 100.0))
@@ -192,6 +226,14 @@ def apply_image_transform(
         with Image.open(buf) as reloaded:
             transformed = reloaded.convert("RGB")
         ops.append(f"JPEG quality={quality}")
+    elif crop_percent < 100:
+        # Mô phỏng luồng chụp vùng màn hình (captureVisibleTab -> canvas PNG mất metadata gốc)
+        buf = io.BytesIO()
+        transformed.save(buf, format="PNG")
+        buf.seek(0)
+        with Image.open(buf) as reloaded:
+            transformed = reloaded.convert("RGB")
+        ops.append("PNG screenshot/crop (mất metadata gốc)")
 
     desc = " + ".join(ops) if ops else "Không biến đổi (ảnh gốc)"
     return transformed, desc
@@ -296,9 +338,12 @@ def analyze_single_dual(
             "bằng AI (trên tập test GenImage, UFD bỏ sót 48.43% ảnh AI về nhánh chưa phát hiện và 39.00% chưa kết luận)."
         )
     detail_lines.append(
-        "- **Phạm vi dữ liệu đã kiểm chứng:** Chỉ mới đánh giá trên tập con ảnh tổng hợp toàn phần **GenImage**; "
-        "**chưa kiểm chứng** trên toàn bộ deepfake khuôn mặt, ảnh chỉnh sửa cục bộ (ghép mặt/xóa vật thể), "
-        "giấy tờ giả hay các kịch bản lừa đảo thực tế."
+        "- **Giới hạn với nguồn sinh ảnh mới & ảnh chụp màn hình/crop:** Hai mô hình pretrained hiện tại chỉ mới được "
+        "đánh giá trên tập con ảnh tổng hợp toàn phần **GenImage** — **chưa được kiểm chứng hoặc hiệu chuẩn** trên các "
+        "hệ thống sinh ảnh mới (như ChatGPT / GPT-Image / DALL·E 3, Gemini / Imagen 3, Flux...), ảnh chụp màn hình/cắt vùng "
+        "(`screenshot / crop`), deepfake ghép mặt, ảnh chỉnh sửa cục bộ hay giấy tờ giả. Theo bài báo gốc "
+        "[UFD (Ojha et al., CVPR 2023)](https://arxiv.org/abs/2302.10174), ảnh từ generator chưa từng thấy hoàn toàn có thể "
+        "rơi vào nhánh chưa phát hiện dấu hiệu AI."
     )
 
     fft_img = compute_fft_spectrum(rgb_image) if show_fft else None
@@ -446,10 +491,11 @@ def compare_before_after_dual(
     resize_percent: int,
     detectors: Mapping[str, BaseDetector],
     thresholds: Mapping[str, tuple[float, float]] | None = None,
+    crop_percent: int = 100,
 ) -> tuple[Image.Image | None, Image.Image | None, list[list[Any]], str]:
-    """So sánh độ ổn định của cả `UFD` và `NPR` trước và sau khi nén JPEG / resize."""
+    """So sánh độ ổn định của cả `UFD` và `NPR` trước và sau khi crop / nén JPEG / resize."""
     if image is None:
-        return None, None, [], "Vui lòng tải lên 1 ảnh gốc để mô phỏng nén JPEG / resize."
+        return None, None, [], "Vui lòng tải lên 1 ảnh gốc để mô phỏng nén JPEG / resize / crop."
 
     orig_rgb = image.convert("RGB")
     deg_rgb, transform_desc = apply_image_transform(
@@ -457,6 +503,7 @@ def compare_before_after_dual(
         enable_jpeg=enable_jpeg,
         jpeg_quality=jpeg_quality,
         resize_percent=resize_percent,
+        crop_percent=crop_percent,
     )
     resolved_thresholds = thresholds if thresholds is not None else load_thresholds()
 
@@ -552,13 +599,17 @@ def build_demo(
             "**`Chưa đủ cơ sở kết luận`**, và **`Chưa phát hiện dấu hiệu AI theo mô hình này`**.\n>\n"
             "> **⚠️ Giới hạn phạm vi & Cảnh báo sử dụng bắt buộc:**\n"
             "> 1. **Không xác nhận ảnh thật / giao dịch an toàn:** Nhãn *\"Chưa phát hiện dấu hiệu AI theo mô hình này\"* "
-            "**không có nghĩa bức ảnh chắc chắn là ảnh thật** — ảnh vẫn có thể được tạo hoặc chỉnh sửa bằng AI "
-            "(trên tập `test` GenImage, `UFD` chỉ phát hiện `12.57%` toàn lớp AI, bỏ sót `48.43%` về nhánh chưa phát hiện và `39.00%` chưa kết luận).\n"
-            "> 2. **Không kết luận lừa đảo:** Nhãn *\"Có dấu hiệu ảnh AI\"* **không đủ cơ sở kết luận một người hoặc giao dịch là lừa đảo** "
-            "(mô hình vẫn có cảnh báo nhầm trên ảnh thật).\n"
-            "> 3. **Phạm vi dữ liệu:** Mô hình chỉ mới đánh giá trên tập con ảnh tổng hợp toàn phần **GenImage** — "
-            "**không kiểm chứng** toàn bộ deepfake khuôn mặt, ảnh chỉnh sửa cục bộ, giấy tờ giả hoặc lừa đảo thực tế."
+            "**không có nghĩa bức ảnh là ảnh thật và ảnh thật cũng không xác nhận giao dịch an toàn** — ảnh vẫn có thể được tạo "
+            "hoặc chỉnh sửa bằng AI (trên tập `test` GenImage, `UFD` chỉ phát hiện `12.57%` toàn lớp AI, bỏ sót `48.43%` về nhánh chưa phát hiện và `39.00%` chưa kết luận).\n"
+            "> 2. **Không kết luận lừa đảo:** Nhãn *\"Có dấu hiệu ảnh AI\"* (kể cả khi ảnh đúng là do AI tạo) "
+            "**không tự đồng nghĩa với người gửi hay giao dịch là lừa đảo**; mô hình cũng có cảnh báo nhầm trên ảnh thật.\n"
+            "> 3. **Giới hạn với nguồn sinh ảnh mới (ChatGPT, Gemini...) & ảnh chụp màn hình/crop:** Mô hình hiện tại chỉ mới được đánh giá "
+            "trên tập con **GenImage** — **chưa được kiểm chứng** trên các bộ sinh ảnh mới chưa có trong tập đánh giá "
+            "(như ChatGPT / GPT-Image, Gemini / Imagen 3, Flux...), ảnh chụp màn hình / cắt vùng (`screenshot/crop`), deepfake ghép mặt, "
+            "ảnh chỉnh sửa cục bộ hay giấy tờ giả. Tài liệu gốc [UFD (CVPR 2023)](https://arxiv.org/abs/2302.10174) cũng chỉ rõ ảnh từ generator mới có thể rơi vào nhánh chưa phát hiện."
         )
+
+        demo_example_rows = _discover_demo_example_paths()
 
         with gr.Tab("1. Kiểm tra 1 ảnh (UFD vs NPR)"):
             with gr.Row():
@@ -621,6 +672,16 @@ def build_demo(
                     fft_output,
                 ],
             )
+            if demo_example_rows:
+                gr.Markdown(
+                    "**Ví dụ minh họa định tính có sẵn (`demo_examples_20_12`):** Gồm cả ca khớp, vùng chưa kết luận, "
+                    "**cảnh báo nhầm (`FP`)** và **bỏ lọt (`FN`)** — *chỉ dùng minh họa hành vi giao diện, không dùng để suy rộng hiệu năng*."
+                )
+                gr.Examples(
+                    examples=demo_example_rows,
+                    inputs=[single_input, show_fft_cb],
+                    label="Chọn nhanh 1 trong 10 ảnh minh họa (sau khi chọn, bấm 'Phân tích song song')",
+                )
 
         with gr.Tab("2. Kiểm tra nhiều ảnh & Tải báo cáo (.csv)"):
             batch_input = gr.File(
@@ -643,7 +704,7 @@ def build_demo(
                 outputs=[batch_table, batch_summary, batch_download],
             )
 
-        with gr.Tab("3. Mô phỏng Nén JPEG & Resize (Kiểm thử độ bền)"):
+        with gr.Tab("3. Mô phỏng Nén JPEG, Resize & Crop/Screenshot (Kiểm thử độ bền)"):
             with gr.Row():
                 with gr.Column(scale=1):
                     cmp_input = gr.Image(type="pil", label="Tải ảnh gốc")
@@ -653,6 +714,7 @@ def build_demo(
                         preset_q75 = gr.Button("Mạng xã hội (JPEG 75)", size="sm")
                         preset_q50 = gr.Button("Nén mạnh (JPEG 50)", size="sm")
                         preset_r50 = gr.Button("Thu nhỏ (Resize 50%)", size="sm")
+                        preset_crop70 = gr.Button("Crop/Screenshot (70% PNG)", size="sm")
                     enable_jpeg_cb = gr.Checkbox(value=True, label="Áp dụng nén JPEG")
                     jpeg_slider = gr.Slider(
                         minimum=30,
@@ -667,6 +729,13 @@ def build_demo(
                         step=5,
                         value=100,
                         label="Tỷ lệ kích thước (Resize %)",
+                    )
+                    crop_slider = gr.Slider(
+                        minimum=50,
+                        maximum=100,
+                        step=5,
+                        value=100,
+                        label="Tỷ lệ cắt vùng trung tâm — mô phỏng Crop / Screenshot (%)",
                     )
                     cmp_btn = gr.Button(
                         "So sánh Trước / Sau biến đổi (UFD vs NPR)", variant="primary"
@@ -683,31 +752,36 @@ def build_demo(
                     )
 
             preset_q90.click(
-                fn=lambda: (True, 90, 100),
+                fn=lambda: (True, 90, 100, 100),
                 inputs=[],
-                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider, crop_slider],
             )
             preset_q75.click(
-                fn=lambda: (True, 75, 100),
+                fn=lambda: (True, 75, 100, 100),
                 inputs=[],
-                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider, crop_slider],
             )
             preset_q50.click(
-                fn=lambda: (True, 50, 100),
+                fn=lambda: (True, 50, 100, 100),
                 inputs=[],
-                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider, crop_slider],
             )
             preset_r50.click(
-                fn=lambda: (False, 95, 50),
+                fn=lambda: (False, 95, 50, 100),
                 inputs=[],
-                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider, crop_slider],
+            )
+            preset_crop70.click(
+                fn=lambda: (False, 95, 100, 70),
+                inputs=[],
+                outputs=[enable_jpeg_cb, jpeg_slider, resize_slider, crop_slider],
             )
 
             cmp_btn.click(
-                fn=lambda img, ej, jq, rp: compare_before_after_dual(
-                    img, ej, jq, rp, active_detectors
+                fn=lambda img, ej, jq, rp, cp: compare_before_after_dual(
+                    img, ej, jq, rp, active_detectors, crop_percent=cp
                 ),
-                inputs=[cmp_input, enable_jpeg_cb, jpeg_slider, resize_slider],
+                inputs=[cmp_input, enable_jpeg_cb, jpeg_slider, resize_slider, crop_slider],
                 outputs=[cmp_orig_img, cmp_deg_img, cmp_table, cmp_summary],
             )
 

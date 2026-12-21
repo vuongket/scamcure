@@ -566,7 +566,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--split",
-        choices=("test", "val"),
+        choices=("test", "val", "dev"),
         default="test",
         help="Tập dữ liệu cần đối chiếu (mặc định: test).",
     )
