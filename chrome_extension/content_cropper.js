@@ -1,23 +1,13 @@
 /**
- * ScamCure Chrome Extension — In-Page Crop Selector & Preview Modal (Shadow DOM isolated).
+ * ScamCure Chrome Extension — In-Page Crop Selector & Preview Modal (Shadow DOM + Canvas Preview).
  *
- * Luồng chuẩn theo góp ý của Thầy Bách:
- * 1. Kéo chuột chọn vùng trên tab hiện tại (hỗ trợ phím Esc để hủy).
- * 2. Ẩn lớp phủ -> chụp vùng hiển thị -> ánh xạ tọa độ chính xác theo tỷ lệ thực
- *    `capturedNaturalWidth / window.innerWidth` (tự động khớp cả devicePixelRatio lẫn mức Zoom trình duyệt).
- * 3. Cắt ĐÚNG vùng đã chọn trên <canvas> (giới hạn cạnh dài <= 1400px, dung lượng <= 4MB) và hủy ngay ảnh toàn trang.
- * 4. Hiển thị HỘP XEM TRƯỚC ẢNH CROP (Preview) để người dùng kiểm tra vùng ảnh sẽ gửi.
- * 5. Chỉ khi người dùng chủ động bấm "Gửi vùng ảnh này tới ScamCure API" mới gửi đi và hiển thị:
- *    - 3 mức kết luận thận trọng (Có dấu hiệu ảnh AI / Chưa đủ cơ sở kết luận / Chưa phát hiện dấu hiệu AI theo mô hình này)
- *    - Điểm nghi ngờ (không phải xác suất)
- *    - Thời gian toàn trình thực tế (Extension E2E ms + Server ms + Model ms)
- *    - Đầy đủ cảnh báo giới hạn (screenshot/crop khác ảnh gốc, nguồn mới ChatGPT/Gemini, không xác nhận ảnh thật hay kết luận lừa đảo).
+ * Miễn nhiễm 100% với Content-Security-Policy (`img-src`) của mọi trang web (Google Images, Facebook, GitHub...):
+ * - Việc giải mã & cắt ảnh thực hiện hoàn toàn trong Background Service Worker bằng `OffscreenCanvas`.
+ * - Hình xem trước (Preview) được vẽ trực tiếp bằng `putImageData` lên thẻ `<canvas>`, không dùng `<img src="data:...">`.
  */
 
 (() => {
   const HOST_ID = "__scamcure_ext_host__";
-  const MAX_CROP_SIDE_PX = 1400;
-  const MAX_PAYLOAD_BYTES = 4 * 1024 * 1024;
 
   const existing = document.getElementById(HOST_ID);
   if (existing) {
@@ -85,9 +75,9 @@
       background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px;
       padding: 8px; text-align: center; margin-bottom: 10px;
     }
-    .preview-box img {
-      max-width: 100%; max-height: 190px; border-radius: 6px; object-fit: contain;
-      display: inline-block;
+    .preview-box canvas {
+      max-width: 100%; height: auto; border-radius: 6px;
+      display: inline-block; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
     }
     .meta-line { font-size: 11.5px; color: #475569; margin-top: 6px; }
     .privacy-note {
@@ -143,7 +133,12 @@
   const root = document.createElement("div");
   shadow.appendChild(root);
 
-  function destroyAll() {
+  function discardPendingAndDestroy() {
+    try {
+      chrome.runtime.sendMessage({ type: "SCAMCURE_DISCARD_PENDING_CROP" });
+    } catch (_err) {
+      // ignore
+    }
     window.removeEventListener("keydown", onKeyDown, true);
     host.remove();
   }
@@ -151,14 +146,16 @@
   function onKeyDown(e) {
     if (e.key === "Escape") {
       e.preventDefault();
-      destroyAll();
+      discardPendingAndDestroy();
     }
   }
   window.addEventListener("keydown", onKeyDown, true);
 
-  function waitTwoFrames() {
+  function waitCleanPaint() {
     return new Promise((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(resolve));
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setTimeout(resolve, 25));
+      });
     });
   }
 
@@ -181,7 +178,25 @@
       .replace(/"/g, "&quot;");
   }
 
+  function paintRgbaBase64ToCanvas(canvas, width, height, rgbaB64) {
+    canvas.width = width;
+    canvas.height = height;
+    const binStr = atob(rgbaB64);
+    const arr = new Uint8ClampedArray(binStr.length);
+    for (let i = 0; i < binStr.length; i++) {
+      arr[i] = binStr.charCodeAt(i);
+    }
+    const imgData = new ImageData(arr, width, height);
+    const ctx = canvas.getContext("2d");
+    ctx.putImageData(imgData, 0, 0);
+  }
+
   function startSelectionMode() {
+    try {
+      chrome.runtime.sendMessage({ type: "SCAMCURE_DISCARD_PENDING_CROP" });
+    } catch (_err) {
+      // ignore
+    }
     host.style.inset = "0";
     host.style.width = "100vw";
     host.style.height = "100vh";
@@ -197,7 +212,7 @@
       <span>Kéo chuột khoanh vùng bức ảnh cần kiểm tra (chỉ gửi vùng đã chọn)</span>
       <button class="hint-btn" type="button">Hủy (Esc)</button>
     `;
-    hint.querySelector("button").addEventListener("click", destroyAll);
+    hint.querySelector("button").addEventListener("click", discardPendingAndDestroy);
 
     const selBox = document.createElement("div");
     selBox.className = "sel-box";
@@ -249,81 +264,36 @@
       const viewportH = window.innerHeight;
       const dpr = window.devicePixelRatio || 1;
 
-      // Ẩn hoàn toàn lớp phủ trước khi chụp để viền xanh & nền mờ không lọt vào ảnh crop!
       overlay.style.display = "none";
-      await waitTwoFrames();
+      await waitCleanPaint();
 
-      chrome.runtime.sendMessage({ type: "SCAMCURE_CAPTURE_VISIBLE_TAB" }, (resp) => {
-        if (!resp || !resp.ok || !resp.dataUrl) {
-          renderErrorPanel(
-            (resp && resp.error) || "Không chụp được vùng hiển thị của tab hiện tại."
+      chrome.runtime.sendMessage(
+        {
+          type: "SCAMCURE_CAPTURE_AND_CROP",
+          cssRect: rect,
+          viewportW,
+          viewportH,
+          dpr,
+        },
+        (resp) => {
+          if (!resp || !resp.ok) {
+            renderErrorPanel(
+              (resp && resp.error) || "Không thể chụp và cắt vùng hiển thị của tab hiện tại."
+            );
+            return;
+          }
+          renderPreviewAndAnalyzePanel(
+            resp.cropMeta,
+            resp.thumbWidth,
+            resp.thumbHeight,
+            resp.thumbRgbaB64
           );
-          return;
         }
-        cropViewportDataUrl(resp.dataUrl, rect, viewportW, viewportH, dpr);
-      });
+      );
     });
   }
 
-  function cropViewportDataUrl(fullDataUrl, cssRect, viewportW, viewportH, dpr) {
-    const fullImg = new Image();
-    fullImg.onload = () => {
-      // Tỷ lệ thực giữa ảnh chụp từ captureVisibleTab và CSS viewport (xử lý đồng thời cả OS DPR lẫn Chrome Zoom)
-      const scaleX = fullImg.naturalWidth / Math.max(1, viewportW);
-      const scaleY = fullImg.naturalHeight / Math.max(1, viewportH);
-
-      const sx = Math.max(0, Math.round(cssRect.x * scaleX));
-      const sy = Math.max(0, Math.round(cssRect.y * scaleY));
-      const sw = Math.min(fullImg.naturalWidth - sx, Math.max(16, Math.round(cssRect.width * scaleX)));
-      const sh = Math.min(fullImg.naturalHeight - sy, Math.max(16, Math.round(cssRect.height * scaleY)));
-
-      let outW = sw;
-      let outH = sh;
-      if (Math.max(outW, outH) > MAX_CROP_SIDE_PX) {
-        const ratio = MAX_CROP_SIDE_PX / Math.max(outW, outH);
-        outW = Math.max(16, Math.round(outW * ratio));
-        outH = Math.max(16, Math.round(outH * ratio));
-      }
-      // Giữ kích thước chẵn pixel cho toán tử 2x2 của NPR
-      if (outW % 2 === 1) outW -= 1;
-      if (outH % 2 === 1) outH -= 1;
-
-      const canvas = document.createElement("canvas");
-      canvas.width = outW;
-      canvas.height = outH;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(fullImg, sx, sy, sw, sh, 0, 0, outW, outH);
-
-      const cropDataUrl = canvas.toDataURL("image/png");
-      // Xóa tham chiếu ảnh toàn trang ngay lập tức
-      fullImg.src = "";
-
-      const approxBytes = Math.round(((cropDataUrl.length - cropDataUrl.indexOf(",") - 1) * 3) / 4);
-      if (approxBytes > MAX_PAYLOAD_BYTES) {
-        renderErrorPanel(
-          `Vùng ảnh đã chọn quá lớn (${(approxBytes / (1024 * 1024)).toFixed(2)} MB > 4.0 MB). Vui lòng khoanh gọn vào đúng bức ảnh cần kiểm tra.`
-        );
-        return;
-      }
-
-      renderPreviewAndAnalyzePanel(cropDataUrl, {
-        crop_width_px: outW,
-        crop_height_px: outH,
-        approx_bytes: approxBytes,
-        device_pixel_ratio: dpr,
-        effective_capture_scale_x: Number(scaleX.toFixed(3)),
-        effective_capture_scale_y: Number(scaleY.toFixed(3)),
-        input_mode: "chrome_captureVisibleTab_png_crop",
-      });
-    };
-    fullImg.onerror = () => {
-      renderErrorPanel("Không đọc được dữ liệu ảnh vùng chụp màn hình.");
-    };
-    fullImg.src = fullDataUrl;
-  }
-
   function switchHostToCornerCard() {
-    // Thu gọn host về góc phải để người dùng vẫn cuộn/đọc trang web bình thường khi xem kết quả
     host.style.inset = "auto";
     host.style.top = "0";
     host.style.right = "0";
@@ -346,12 +316,12 @@
         </div>
       </div>
     `;
-    root.querySelector(".close-btn").addEventListener("click", destroyAll);
-    root.querySelector("#sc-close").addEventListener("click", destroyAll);
+    root.querySelector(".close-btn").addEventListener("click", discardPendingAndDestroy);
+    root.querySelector("#sc-close").addEventListener("click", discardPendingAndDestroy);
     root.querySelector("#sc-retry").addEventListener("click", startSelectionMode);
   }
 
-  function renderPreviewAndAnalyzePanel(cropDataUrl, cropMeta) {
+  function renderPreviewAndAnalyzePanel(cropMeta, thumbWidth, thumbHeight, thumbRgbaB64) {
     switchHostToCornerCard();
     const kb = (cropMeta.approx_bytes / 1024).toFixed(1);
 
@@ -362,7 +332,7 @@
           <button class="close-btn" type="button" title="Đóng & xóa ảnh tạm">×</button>
         </div>
         <div class="preview-box">
-          <img alt="Xem trước vùng ảnh crop" src="${cropDataUrl}" />
+          <canvas id="sc-preview-canvas"></canvas>
           <div class="meta-line">
             Kích thước vùng cắt: <strong>${cropMeta.crop_width_px} × ${cropMeta.crop_height_px} px</strong>
             (~${kb} KB PNG | tỉ lệ DPR/Zoom: ${cropMeta.effective_capture_scale_x}x)
@@ -383,8 +353,11 @@
       </div>
     `;
 
-    root.querySelector(".close-btn").addEventListener("click", destroyAll);
-    root.querySelector("#sc-cancel-btn").addEventListener("click", destroyAll);
+    const previewCanvas = root.querySelector("#sc-preview-canvas");
+    paintRgbaBase64ToCanvas(previewCanvas, thumbWidth, thumbHeight, thumbRgbaB64);
+
+    root.querySelector(".close-btn").addEventListener("click", discardPendingAndDestroy);
+    root.querySelector("#sc-cancel-btn").addEventListener("click", discardPendingAndDestroy);
     root.querySelector("#sc-reselect-btn").addEventListener("click", startSelectionMode);
 
     const sendBtn = root.querySelector("#sc-send-btn");
@@ -397,11 +370,7 @@
       const tClientStart = performance.now();
 
       chrome.runtime.sendMessage(
-        {
-          type: "SCAMCURE_ANALYZE_CROP",
-          imageBase64: cropDataUrl,
-          cropMeta,
-        },
+        { type: "SCAMCURE_ANALYZE_CROP" },
         (resp) => {
           const clientE2eMs = Math.round(performance.now() - tClientStart);
           sendBtn.disabled = false;
