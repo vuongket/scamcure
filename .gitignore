@@ -14,6 +14,7 @@ pretrained_weights/
 outputs/
 *.csv
 !data_pipeline/sample_manifest.csv
+!data_pipeline/modern_sources_template.csv
 .vscode/
 .idea/
 .DS_Store

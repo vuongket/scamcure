@@ -1,0 +1,6 @@
+raw_filepath,true_label,source_platform,generator,model_version,created_date,prompt_or_context,collector,license_or_permission
+# XOA HOAC GIU DAU '#' O CAC DONG VI DU NAY KHI DIEN DU LIEU THAT CUA NHOM:
+# real/kiet_real_001.jpg,0,own_phone_camera,real,iPhone 14 camera unedited (no AI filter),2026-12-21,Anh chup goc ban hoc va may tinh tai nha khong qua chinh sua AI,Kiet,own_photo_research_consent
+# real/baokhang_real_001.jpg,0,wikimedia_commons,real,Canon EOS 5D Mark IV DSLR unedited,2024-05-10,Anh chup duong pho goc co EXIF xac minh tren Wikimedia Commons,Bao_Khang,CC_BY_SA_4.0
+# chatgpt/linh_gpt_001.png,1,chatgpt_plus_web,gpt_image_1,OpenAI ChatGPT (GPT-4o native image generation / GPT-Image-1),2026-12-21,A realistic photo of a young Vietnamese student sitting at a wooden desk at night with dual monitors,Khanh_Linh,team_generated_for_noncommercial_research
+# gemini/vikhang_gemini_001.png,1,gemini_web,gemini_imagen_3,Google Gemini App (Imagen 3 image generation),2026-12-21,Candid smartphone photo of an elderly person holding a coffee cup in a Vietnamese street cafe morning light,Vi_Khang,team_generated_for_noncommercial_research
