@@ -270,9 +270,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         if (!resp.ok || !json.ok) {
+          const detailStr =
+            json && json.detail ? ` (${JSON.stringify(json.detail)})` : "";
           sendResponse({
             ok: false,
-            error: (json && json.error) || `Lỗi server HTTP ${resp.status}`,
+            error:
+              (json && json.error) ||
+              `Lỗi server HTTP ${resp.status}${detailStr}. Nếu bạn vừa cập nhật code, hãy Stop ô app.py trên Colab rồi chạy '!git pull && python app.py --share' và dán lại link mới vào Popup.`,
           });
           return;
         }

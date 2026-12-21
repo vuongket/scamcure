@@ -15,8 +15,6 @@ Thiết kế tuân thủ nghiêm ngặt hướng dẫn kỹ thuật & quyền ri
      không đồng nghĩa lừa đảo.
 """
 
-from __future__ import annotations
-
 import base64
 import binascii
 import io
@@ -192,20 +190,20 @@ def register_extension_api_routes(
     fastapi_app: Any,
     detectors: Mapping[str, BaseDetector],
 ) -> None:
-    """Gắn các route `/api/ext/health` và `/api/ext/analyze` vào đầu bảng định tuyến FastAPI của Gradio."""
-    from fastapi import APIRouter, Request
-    from fastapi.responses import JSONResponse
+    """Gắn các route `/api/ext/health` và `/api/ext/analyze` trực tiếp bằng Starlette `Route` ở đầu router.
 
-    router = APIRouter()
+    Dùng `starlette.routing.Route` truyền thẳng `Request` vào handler mà không qua bộ phân tích
+    tham số Pydantic của FastAPI, loại bỏ hoàn toàn lỗi `HTTP 422 Unprocessable Entity`.
+    """
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
     thresholds = load_thresholds()
 
-    @router.options("/api/ext/health")
-    @router.options("/api/ext/analyze")
-    async def _ext_cors_preflight() -> JSONResponse:
-        return JSONResponse({"ok": True}, headers=CORS_HEADERS)
-
-    @router.get("/api/ext/health")
-    async def _ext_health() -> JSONResponse:
+    async def _ext_health(request: Request) -> JSONResponse:
+        if request.method == "OPTIONS":
+            return JSONResponse({"ok": True}, headers=CORS_HEADERS)
         active_info = {}
         for k, det in detectors.items():
             low_t, high_t = thresholds.get(
@@ -226,8 +224,9 @@ def register_extension_api_routes(
             headers=CORS_HEADERS,
         )
 
-    @router.post("/api/ext/analyze")
     async def _ext_analyze(request: Request) -> JSONResponse:
+        if request.method == "OPTIONS":
+            return JSONResponse({"ok": True}, headers=CORS_HEADERS)
         try:
             body = await request.json()
         except Exception:  # noqa: BLE001
@@ -266,9 +265,9 @@ def register_extension_api_routes(
                 headers=CORS_HEADERS,
             )
 
-    before_count = len(fastapi_app.router.routes)
-    fastapi_app.include_router(router)
-    added_routes = list(fastapi_app.router.routes[before_count:])
-    del fastapi_app.router.routes[before_count:]
-    # Chèn lên đầu danh sách route để không bị mount "/" của Gradio nuốt đường dẫn /api/ext/*
-    fastapi_app.router.routes[0:0] = added_routes
+    ext_routes = [
+        Route("/api/ext/health", endpoint=_ext_health, methods=["GET", "OPTIONS"]),
+        Route("/api/ext/analyze", endpoint=_ext_analyze, methods=["POST", "OPTIONS"]),
+    ]
+    # Chèn lên đầu danh sách route để ưu tiên trước mount "/" của Gradio
+    fastapi_app.router.routes[0:0] = ext_routes
