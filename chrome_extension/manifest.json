@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "ScamCure — Kiểm Tra Dấu Hiệu Ảnh Tĩnh AI (Prototype)",
+  "short_name": "ScamCure",
+  "version": "0.2.0",
+  "description": "Prototype khoanh vùng ảnh trên trang hiện tại, xem trước ảnh crop và gửi kiểm tra dấu hiệu ảnh AI (UFD vs NPR) không lưu ảnh.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://*.gradio.live/*",
+    "http://127.0.0.1:*/*",
+    "http://localhost:*/*"
+  ],
+  "background": {
+    "service_worker": "service_worker.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ScamCure — Khoanh vùng kiểm tra dấu hiệu ảnh AI"
+  }
+}

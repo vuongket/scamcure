@@ -838,7 +838,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         device=args.device,
     )
     demo = build_demo(detectors=detectors)
-    demo.launch(server_port=args.port, share=args.share)
+    from extension_api import register_extension_api_routes
+
+    fastapi_app, local_url, share_url = demo.launch(
+        server_port=args.port,
+        share=args.share,
+        prevent_thread_lock=True,
+    )
+    register_extension_api_routes(fastapi_app, detectors=detectors)
+    base_api_url = (share_url or local_url or f"http://127.0.0.1:{args.port}").rstrip("/")
+    print(f"[ScamCure Extension API] Health check: {base_api_url}/api/ext/health")
+    print(f"[ScamCure Extension API] Analyze POST: {base_api_url}/api/ext/analyze (stores_images=False)")
+    demo.block_thread()
 
 
 if __name__ == "__main__":

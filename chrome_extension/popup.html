@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>ScamCure — Kiểm Tra Dấu Hiệu Ảnh AI</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <div class="title">ScamCure — Prototype Extension</div>
+    <div class="subtitle">Khoanh vùng ảnh → Xem trước crop → Kiểm tra dấu hiệu AI (`UFD` vs `NPR`)</div>
+  </div>
+
+  <div class="section">
+    <label class="label" for="api-url-input">Địa chỉ ScamCure Server (`Gradio / Colab URL`):</label>
+    <div class="url-row">
+      <input id="api-url-input" type="url" placeholder="https://xxxx.gradio.live hoặc http://127.0.0.1:7860" />
+      <button id="save-check-btn" type="button" class="btn-small">Lưu & Kiểm tra</button>
+    </div>
+    <div id="health-status" class="status-text">Chưa kiểm tra kết nối.</div>
+  </div>
+
+  <div class="section">
+    <button id="start-crop-btn" type="button" class="btn-primary">
+      ✂️ Khoanh vùng ảnh trên tab hiện tại
+    </button>
+    <div class="privacy-mini">
+      Chỉ chụp khi bạn bấm nút và <strong>chỉ gửi vùng đã chọn</strong> sau khi bạn xem trước. Server không lưu ảnh.
+    </div>
+  </div>
+
+  <div id="last-session-box" class="section hidden">
+    <div class="section-head">
+      <span>Kết quả gần nhất trong phiên (RAM):</span>
+      <button id="clear-session-btn" type="button" class="link-btn">Xóa</button>
+    </div>
+    <div id="last-session-content" class="last-content"></div>
+  </div>
+
+  <div class="footer">
+    <a id="open-gradio-link" href="http://127.0.0.1:7860" target="_blank" rel="noopener noreferrer">
+      Mở Web Gradio đầy đủ (Demo dự phòng) ↗
+    </a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
