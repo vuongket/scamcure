@@ -94,9 +94,11 @@ Nhóm khóa chặt phạm vi **ảnh tĩnh** và sửa hoàn chỉnh diễn gi�
 | **`UFD` — NVIDIA T4 GPU** | **Throughput quy đổi batch** (`batch=64`, `total_batch_ms / 64`) | `9.596` (`4.800` test) | `50.08 ms/ảnh` (`50.28` test) | `50.19 ms` | `50.57 ms` |
 | **`UFD` — CPU (2 vCPU)** | **Throughput quy đổi batch** (`batch=32`, `total_batch_ms / 32`) | `2.399` (`1.200` test) | `3.913,01 ms/ảnh` (`3.895,04` test) | `3.900,78 ms` | `4.025,71 ms` |
 | **`NPR` — NVIDIA T4 GPU** | **Throughput quy đổi batch** (`batch=64`, `total_batch_ms / 64`) | `11.995` (`6.000` test) | `2.34 ms/ảnh` (`2.33` test) | `2.31 ms` | `2.47 ms` |
-| **`UFD` — NVIDIA T4 GPU** | **Latency 1 yêu cầu đơn lẻ trên UI** (`batch=1`, bấm lẻ trên Tab 1) | Thực đo UI | `~80 – 150 ms/yêu cầu` | — | — |
-| **`NPR` — NVIDIA T4 GPU** | **Latency 1 yêu cầu đơn lẻ trên UI** (`batch=1`, bấm lẻ trên Tab 1) | Thực đo UI | `~10 – 15 ms/yêu cầu` | — | — |
-| **`UFD` — CPU (2 vCPU)** | **Latency 1 yêu cầu đơn lẻ trên UI** (`batch=1`, không bật GPU) | Thực đo UI | `~4.600 – 4.700 ms/yêu cầu` | — | — |
+| **`UFD` — NVIDIA T4 GPU** | **Quan sát đơn lẻ trên UI** (`batch=1`, chưa đo hệ thống) | `n = 1` | `148.83 ms` (1 lần bấm) | — | — |
+| **`NPR` — NVIDIA T4 GPU** | **Quan sát đơn lẻ trên UI** (`batch=1`, chưa đo hệ thống) | `n = 1` | `13.31 ms` (1 lần bấm) | — | — |
+| **`UFD` — CPU (2 vCPU)** | **Quan sát đơn lẻ trên UI** (`batch=1`, không bật GPU) | `n = 1` | `4688.65 ms` (1 lần bấm) | — | — |
+
+> **Chưa xác nhận latency 1 ảnh trên UI.** Ba dòng trên chỉ là các lần bấm đơn lẻ ghi từ ảnh chụp màn hình, không có warm-up, phân vị hay cỡ mẫu. Cần chạy `evaluation/benchmark_latency.py --live-benchmark` (đo cả đọc file, tiền xử lý, suy luận) trên T4 trước khi dùng con số UI trong poster hoặc video. Không quảng bá "kết quả tức thì" dựa trên throughput batch.
 
 ---
 
