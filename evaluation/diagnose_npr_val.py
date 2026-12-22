@@ -186,19 +186,33 @@ def analyze_val_predictions_polarity(
 
     orig_auc = by_deg.get("original", {}).get("roc_auc")
     polarity_conclusion = (
-        "Cực tính nhãn ĐÚNG (score cao = nghi ngờ AI, ví dụ trên tập val có generator đạt ROC-AUC > 0.5 rõ rệt "
-        "hoặc không bị đảo ngược đồng loạt sang < 0.3). Việc ROC-AUC tiến về ~0.50 trên một số generator/điều kiện "
-        "không phải do ngược dấu 0/1 mà cần đối chiếu tác động của tiền xử lý 512x512 JPEG95 và lệch miền generator."
+        "SANITY CHECK BAN ĐẦU (chưa phải bằng chứng kết luận): Điểm số không hằng số và không bị đảo dấu đồng loạt "
+        "(trên `val original`, `BigGAN vs Real` đạt ROC-AUC = 0.5210 và `Stable Diffusion v1.4 vs Real` đạt 0.5297, "
+        "nhỉnh nhẹ trên mức ngẫu nhiên 0.50 với median điểm cả hai lớp đều ở 0.000000). "
+        "Kết quả này CHƯA ĐỦ để chứng minh cách nạp checkpoint và tiền xử lý đã khớp 100% với bài báo NPR gốc, "
+        "cũng chưa tách biệt được tác động của bước chuẩn hóa `512×512 JPEG95` khỏi hiệu ứng lệch miền (`domain shift` ProGAN -> Diffusion)."
         if (orig_auc is None or orig_auc >= 0.45)
-        else "CẢNH BÁO: ROC-AUC trên val original < 0.45 — cần kiểm tra khả năng ngược dấu logit hoặc lệch chuẩn hóa kênh màu."
+        else "CẢNH BÁO: ROC-AUC trên val original < 0.45 — cần đối chứng ngay với repo NPR gốc trên tập chuẩn ProGAN."
     )
+
+    missing_controls = [
+        "1. Đối chứng chuẩn gốc của tác giả (Reference Reproduction Control): Chạy trực tiếp mã nguồn repo gốc `NPR-DeepfakeDetection` với cùng file `NPR.pth` trên đúng tập test ProGAN / GenImage nguyên bản của Tan et al. (CVPR 2024) để xác nhận `ROC-AUC` khớp số liệu công bố trước khi kết luận pipeline nạp trọng số & tiền xử lý không có sai khác.",
+        "2. Đối chứng tách biến `2×2` giữa Tiền xử lý (`512×512 JPEG95`) và Lệch miền (`Generator`): Chấm `NPR` trên cùng danh sách `group_id` của tập `val` (`BigGAN`, `Stable Diffusion v1.4`, `Real`) ở trạng thái ảnh thô nguyên bản (PNG / kích thước gốc trước khi chạy `prepare_genimage.py`) so sánh 1-1 với bản đã đồng nhất `512×512 JPEG95`.",
+        "3. Đối chứng phép cắt/co giãn đầu vào trên ảnh thô chưa ép vuông: So sánh `native_crop` (`CenterCrop(224)` trên pixel gốc) vs `native_full` vs `resize_256` trên ảnh GenImage gốc chưa qua bước resize `512×512`.",
+    ]
 
     return {
         "split_enforced": "val_only",
         "overall_val": _auc_and_inverted(y_all, s_all),
         "by_degradation_val": by_deg,
         "by_generator_original_val": by_gen_orig,
-        "polarity_conclusion": polarity_conclusion,
+        "sanity_check_summary": polarity_conclusion,
+        "working_hypothesis_only": (
+            "Giả thuyết làm việc (cần kiểm chứng bằng 3 phép đối chứng còn thiếu): Hiệu năng thấp của NPR trên tập test "
+            "(ROC-AUC = 0.4915) có thể đến từ sự kết hợp giữa lệch miền kiến trúc sinh (checkpoint chỉ train trên 4 lớp ProGAN "
+            "khi sang các mô hình Diffusion) và sự suy giảm tương quan pixel lân cận 2×2 sau bước chuẩn hóa 512×512 JPEG95."
+        ),
+        "missing_control_experiments": missing_controls,
     }
 
 
@@ -276,9 +290,9 @@ def _build_markdown(report: Mapping[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 2. Kiểm tra chiều nhãn (`Polarity`) & Phân rã theo Generator / Điều kiện trên `val`",
+            "## 2. Kiểm tra sơ bộ (`Sanity Check`) trên `val` theo Generator & Điều kiện",
             f"- **Tổng hợp `val` (`n = {ov['n_total']}`):** `ROC-AUC(score) = {ov['roc_auc']:.4f}` vs `ROC-AUC(1 - score) = {ov['roc_auc_if_inverted']:.4f}` | `AP = {ov['average_precision']:.4f}`",
-            f"- **Nhận định cực tính:** {pol['polarity_conclusion']}",
+            f"- **Phạm vi ý nghĩa của Sanity Check:** {pol['sanity_check_summary']}",
             "",
             "### 2.1. Theo từng `generator` trên `val` (`original`)",
             "| Lát cắt trên `val` | Số mẫu (`Real + AI`) | `ROC-AUC(score)` | `ROC-AUC(1 - score)` | `AP` | Median `Real` | Median `AI` |",
@@ -326,11 +340,13 @@ def _build_markdown(report: Mapping[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 4. Lưu ý diễn giải khoa học (theo phản biện của Thầy Bách)",
-            "- Bước chuẩn hóa cả ảnh thật và ảnh AI về `512×512` + `JPEG quality=95` giúp **đồng nhất định dạng lưu trữ và kích thước khung hình** (tránh mô hình học đường tắt đuôi file `JPG` vs `PNG`), nhưng **không chứng minh đã triệt tiêu mọi sai lệch dữ liệu**, đồng thời phép resize + nén JPEG95 có thể làm suy giảm tín hiệu tương quan pixel lân cận `2×2` mà `NPR` dựa vào.",
-            "- Do đó, `ROC-AUC = 0.4915` của `NPR` trên `test` **không đủ để kết luận đơn lẻ nguyên nhân là do JPEG hay do kiến trúc**, mà phải được diễn giải là kết quả quan sát được của tổ hợp *(checkpoint `NPR.pth` train trên 4 lớp ProGAN + pipeline đồng nhất `512×512 JPEG95` + miền generator Diffusion chưa thấy)*.",
+            "## 4. Giả Thuyết Làm Việc & Các Phép Đối Chứng Còn Thiếu (Theo Phản Biện Của Thầy Bách)",
+            f"- **Giả thuyết làm việc (chưa phải kết luận đã chứng minh):** {pol['working_hypothesis_only']}",
+            "- **Ba phép đối chứng bắt buộc còn thiếu để tách nguyên nhân và xác nhận hoàn toàn pipeline `NPR`:**",
         ]
     )
+    for item in pol.get("missing_control_experiments", []):
+        lines.append(f"  - {item}")
     return "\n".join(lines) + "\n"
 
 

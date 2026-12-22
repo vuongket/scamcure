@@ -118,6 +118,13 @@ def join_manifest_and_predictions(
     if not merged:
         raise ValueError(f"Không có bản ghi nào thuộc split='{split}' sau khi ghép dữ liệu.")
 
+    # Khóa thứ tự bản ghi đầu vào tất định theo (group_id, image_id) để bất biến với thứ tự dòng trong CSV
+    merged.sort(
+        key=lambda r: (
+            str(r.get("group_id") or r["image_id"]).strip(),
+            str(r["image_id"]).strip(),
+        )
+    )
     return model_name, merged
 
 
@@ -145,21 +152,19 @@ def compute_group_bootstrap_ci(
     if not rows or n_bootstrap <= 0:
         return {}
 
-    # Gom thống kê mức cụm theo từng `group_id`
-    cluster_index: dict[str, int] = {}
-    cluster_stats: list[list[int]] = []
-    # Thứ tự cột trong cluster_stats:
+    # Gom thống kê mức cụm theo từng `group_id` và KHÓA THỨ TỰ CỤM theo bảng chữ cái `sorted(group_id)`
+    # để kết quả PRNG `np.random.default_rng(seed)` hoàn toàn tất định, bất biến với thứ tự dòng đầu vào.
+    stats_by_gid: dict[str, list[int]] = {}
+    # Thứ tự cột trong mỗi vector cụm:
     # [0:n_total, 1:n_real, 2:n_ai, 3:n_decided, 4:tn, 5:fp, 6:fn, 7:tp, 8:unc_real, 9:unc_ai]
 
     for r in rows:
         gid = str(r.get("group_id") or r["image_id"]).strip()
-        idx = cluster_index.get(gid)
-        if idx is None:
-            idx = len(cluster_stats)
-            cluster_index[gid] = idx
-            cluster_stats.append([0] * 10)
+        st = stats_by_gid.get(gid)
+        if st is None:
+            st = [0] * 10
+            stats_by_gid[gid] = st
 
-        st = cluster_stats[idx]
         y = int(r["true_label"])
         verdict = classify_with_uncertainty(
             float(r["score"]),
@@ -188,6 +193,8 @@ def compute_group_bootstrap_ci(
             else:
                 st[9] += 1
 
+    ordered_gids = sorted(stats_by_gid.keys())
+    cluster_stats = [stats_by_gid[g] for g in ordered_gids]
     mat = np.asarray(cluster_stats, dtype=np.float64)  # (G, 10)
     n_clusters = mat.shape[0]
     if n_clusters < 2:
@@ -246,6 +253,9 @@ def compute_group_bootstrap_ci(
 
     return {
         "unit": "group_id",
+        "cluster_ordering": "lexicographical_sorted_group_id",
+        "prng": "numpy.random.default_rng (PCG64)",
+        "percentile_method": "numpy.percentile linear",
         "n_clusters": int(n_clusters),
         "n_bootstrap": int(n_bootstrap),
         "seed": int(seed),
@@ -275,22 +285,34 @@ def _summarize_latency(rows: Sequence[Mapping[str, Any]], latencies: np.ndarray)
     lat_max = round(float(latencies.max()), 2)
 
     by_dev_lists: dict[str, list[float]] = defaultdict(list)
+    by_dev_bs: dict[str, set[int]] = defaultdict(set)
     batch_sizes_seen: set[int] = set()
     for r in rows:
         dev = str(r.get("device", "unspecified") or "unspecified").strip() or "unspecified"
-        by_dev_lists[dev].append(float(r.get("latency_ms", 0.0)))
+        lat_v = float(r.get("latency_ms", 0.0))
+        if dev == "unspecified":
+            dev = (
+                "inferred_cpu_batch (>500ms)"
+                if lat_v > 500.0
+                else "inferred_gpu_batch (<=500ms)"
+            )
+        by_dev_lists[dev].append(lat_v)
         bs = r.get("batch_size")
         if isinstance(bs, int) and bs > 0:
             batch_sizes_seen.add(bs)
+            by_dev_bs[dev].add(bs)
 
-    by_device_summary: dict[str, dict[str, float | int]] = {}
+    by_device_summary: dict[str, dict[str, Any]] = {}
     for dev, vals in sorted(by_dev_lists.items()):
         arr = np.asarray(vals, dtype=np.float64)
         by_device_summary[dev] = {
             "count": int(arr.size),
+            "batch_sizes": sorted(by_dev_bs.get(dev, set())),
             "mean": round(float(arr.mean()), 2),
             "p50": round(float(np.percentile(arr, 50)), 2),
             "p95": round(float(np.percentile(arr, 95)), 2),
+            "min": round(float(arr.min()), 2),
+            "max": round(float(arr.max()), 2),
         }
 
     multiple_devices = len(by_device_summary) > 1
@@ -301,17 +323,23 @@ def _summarize_latency(rows: Sequence[Mapping[str, Any]], latencies: np.ndarray)
     warning: str | None = None
     if bimodal_suspected:
         warning = (
-            "Phát hiện phân phối latency hai đỉnh / trộn phần cứng (ví dụ tái sử dụng dự đoán CPU "
-            "cùng dự đoán GPU qua --reuse-preds-csv). Không dùng mean/p95 gộp này làm latency chuẩn; "
-            "cần báo riêng CPU vs GPU và tách throughput batch với latency 1 ảnh trên UI."
+            "Dữ liệu CSV trộn nhiều thiết bị phần cứng (ví dụ tái sử dụng dự đoán CPU cho ảnh original "
+            "kết hợp dự đoán GPU cho ảnh biến thể qua --reuse-preds-csv). Tuyệt đối KHÔNG báo cáo con số "
+            "mean/p95 gộp chung; chỉ báo riêng từng thiết bị và batch throughput bên dưới (chưa phải latency 1 ảnh trên UI)."
         )
 
     return {
-        "mean": lat_mean,
-        "p50": lat_p50,
-        "p95": lat_p95,
-        "min": lat_min,
-        "max": lat_max,
+        "pooled_valid": not bimodal_suspected,
+        "mean": None if bimodal_suspected else lat_mean,
+        "p50": None if bimodal_suspected else lat_p50,
+        "p95": None if bimodal_suspected else lat_p95,
+        "min": None if bimodal_suspected else lat_min,
+        "max": None if bimodal_suspected else lat_max,
+        "raw_mixed_do_not_report": (
+            {"mean": lat_mean, "p50": lat_p50, "p95": lat_p95}
+            if bimodal_suspected
+            else None
+        ),
         "measurement_type": "batch_throughput_ms_per_image",
         "batch_sizes_recorded": sorted(batch_sizes_seen),
         "by_device": by_device_summary,
@@ -706,17 +734,32 @@ def _build_markdown_report(report: Mapping[str, Any]) -> str:
         f"- **Độ phủ có kết luận (`Coverage`):** **`{_fmt_with_ci(ov['coverage'], _get_ci(ov, 'coverage'), pct=True)}`** (`{ov['decided_samples']}/{ov['total_samples']}`) | **Vùng lưỡng lự (`{VERDICT_UNCERTAIN}`):** `{ov['abstention_rate']:.2%}`",
         f"- **Chỉ số trên riêng phần có kết luận (`Decided` — luôn đọc kèm `Coverage` & `Recall toàn lớp`):** Decided Recall = `{_fmt_num(ov['decided_recall'], pct=True)}` | Decided Precision = `{_fmt_num(ov['decided_precision'], pct=True)}` | Decided F1 = `{ov['decided_f1']:.4f}` | Balanced Acc (toàn lớp / có kết luận) = `{_fmt_num(ov['balanced_accuracy_overall'], pct=True)}` / `{_fmt_num(ov['balanced_accuracy_decided'], pct=True)}`",
         f"- **Lưu ý mục tiêu chọn ngưỡng `FPR <= 5%`:** Đây là tiêu chí chọn ngưỡng trên `val` (`original`), **không phải bảo đảm** trên mọi nhóm `test`. {fpr_target_note}",
-        f"- **Throughput batch ghi nhận trong CSV (`ms/ảnh`, không phải latency 1 ảnh trên UI):** `mean={lat['mean']:.2f}` | `p50={lat['p50']:.2f}` | `p95={lat['p95']:.2f}` (`min={lat['min']:.2f}`, `max={lat['max']:.2f}`)",
     ]
 
-    if len(lat.get("by_device", {})) > 1 or "unspecified" not in lat.get("by_device", {}):
-        dev_parts = [
-            f"`{dev}` (n={info['count']}): mean={info['mean']:.2f}, p50={info['p50']:.2f}, p95={info['p95']:.2f} ms"
-            for dev, info in lat["by_device"].items()
-        ]
-        lines.append("  - **Tách theo thiết bị (`device`):** " + " | ".join(dev_parts))
-    if lat.get("warning"):
-        lines.append(f"  - **⚠️ Cảnh báo Latency:** {lat['warning']}")
+    if lat.get("pooled_valid", True) and lat.get("mean") is not None:
+        bs_str = (
+            f", batch_size={lat['batch_sizes_recorded']}"
+            if lat.get("batch_sizes_recorded")
+            else ""
+        )
+        dev_names = ", ".join(lat.get("by_device", {}).keys()) or "unspecified"
+        lines.append(
+            f"- **Throughput quy đổi batch ghi nhận trong CSV (`ms/ảnh`, thiết bị `{dev_names}`{bs_str} — không phải latency 1 ảnh trên UI):** "
+            f"`mean={lat['mean']:.2f}` | `p50={lat['p50']:.2f}` | `p95={lat['p95']:.2f}` (`min={lat['min']:.2f}`, `max={lat['max']:.2f}`)"
+        )
+    else:
+        lines.append(
+            "- **Throughput quy đổi batch ghi nhận trong CSV (`ms/ảnh`, tách riêng theo thiết bị & `batch_size` — KHÔNG gộp chung CPU/GPU, không phải latency 1 ảnh trên UI):**"
+        )
+        for dev, info in lat.get("by_device", {}).items():
+            bs_note = f", batch={info['batch_sizes']}" if info.get("batch_sizes") else ""
+            lines.append(
+                f"  - **`{dev}`** (`n={info['count']}`{bs_note}): "
+                f"`mean={info['mean']:.2f} ms/ảnh` | `p50={info['p50']:.2f} ms` | `p95={info['p95']:.2f} ms` "
+                f"(`min={info['min']:.2f}`, `max={info['max']:.2f}`)"
+            )
+        if lat.get("warning"):
+            lines.append(f"  - **⚠️ Lưu ý kiểm toán log:** {lat['warning']}")
 
     lines.extend(
         [
@@ -853,6 +896,7 @@ def _write_breakdown_csv(
         "fn",
         "uncertain_ai",
         "tp",
+        "latency_devices",
         "latency_mean_ms",
         "latency_p50_ms",
         "latency_p95_ms",
@@ -868,6 +912,7 @@ def _write_breakdown_csv(
             rec_ci = _get_ci(m, "overall_ai_recall") or [None, None]
             fpr_ci = _get_ci(m, "fpr_real_overall") or [None, None]
             cov_ci = _get_ci(m, "coverage") or [None, None]
+            dev_keys = "+".join(sorted(lat.get("by_device", {}).keys()))
             writer.writerow(
                 {
                     key_header: k,
@@ -908,6 +953,7 @@ def _write_breakdown_csv(
                     "fn": cm["fn"],
                     "uncertain_ai": cm["uncertain_ai"],
                     "tp": cm["tp"],
+                    "latency_devices": dev_keys,
                     "latency_mean_ms": lat["mean"],
                     "latency_p50_ms": lat["p50"],
                     "latency_p95_ms": lat["p95"],
@@ -943,12 +989,20 @@ def evaluate_model_predictions(
         bootstrap_seed=bootstrap_seed,
     )
 
-    # 1. Tách riêng theo từng mức degradation (giữ thứ tự logic: original trước)
-    all_degs = sorted({str(r["degradation"]).strip() for r in rows})
-    if "original" in all_degs:
-        ordered_degs = ["original"] + [d for d in all_degs if d != "original"]
-    else:
-        ordered_degs = all_degs
+    # 1. Tách riêng theo từng mức degradation (thứ tự chuẩn từ gốc đến nén mạnh / resize / crop)
+    preferred_deg_order = [
+        "original",
+        "jpeg_90",
+        "jpeg_75",
+        "jpeg_50",
+        "resize_50pct",
+        "crop_center_70pct",
+        "screen_dpr125_crop",
+    ]
+    all_degs = {str(r["degradation"]).strip() for r in rows}
+    ordered_degs = [d for d in preferred_deg_order if d in all_degs] + sorted(
+        all_degs - set(preferred_deg_order)
+    )
 
     by_degradation: dict[str, dict[str, Any]] = {}
     for deg in ordered_degs:

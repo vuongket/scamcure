@@ -64,40 +64,23 @@ Không thực hiện fine-tune trên cả hai mô hình để đánh giá trung 
 
 ## 5. Lệnh Tái Lập Trọn Vẹn Từ Log Hoặc Từ Ảnh Gốc
 
-### 5.1. Tái lập ngay toàn bộ bảng `metrics` `2×3`, `95% CI`, kiểm toán `latency` & chẩn đoán `NPR` từ gói ZIP (chỉ mất ~5 giây, không cần GPU)
-Giải nén gói `scamcure_reproducibility_package_revised.zip`, chuyển vào thư mục `source_code/` và chạy:
+### 5.1. Một lệnh đơn duy nhất tái lập tất định 100% toàn bộ bảng báo cáo & `95% CI` (khóa phiên bản thư viện & thứ tự `group_id`)
+Giải nén gói `scamcure_reproducibility_package_revised.zip`, chuyển vào thư mục `source_code/` và chạy **đúng một lệnh duy nhất** dưới đây (tự động kiểm tra luôn tính bất biến của `95% CI` khi xáo trộn thứ tự dòng đầu vào và xuất biên nhận `reproducibility_run_receipt.json`):
 
 ```bash
-# 1. Tái lập bảng Ma trận 2x3, Recall toàn lớp, Balanced Acc & 95% CI theo 1200 cụm group_id
-python evaluation/metrics.py \
-    --manifest-csv ../manifests/dataset_manifest_v2_degraded.csv \
-    --preds-csv ../logs/per_image_eval_log_ufd_v2.csv ../logs/per_image_eval_log_npr_v2.csv \
-    --thresholds-path ../configs/thresholds.json \
-    --split test \
-    --check-calibration-on-val \
-    --output-dir ../reports_reproduced
-
-# 2. Tái lập bảng đối chiếu song song UFD vs NPR & 20 mẫu lỗi tiêu biểu
-python evaluation/compare_models.py \
+# Khóa cứng Python 3.12 + numpy==2.2.6 + scipy==1.15.3 + scikit-learn==1.6.1 + pillow==11.2.1
+uv run --python 3.12 --with-requirements requirements_eval_lock.txt \
+    python evaluation/reproduce_all_reports.py \
     --manifest-csv ../manifests/dataset_manifest_v2_degraded.csv \
     --ufd-preds ../logs/per_image_eval_log_ufd_v2.csv \
     --npr-preds ../logs/per_image_eval_log_npr_v2.csv \
     --thresholds-path ../configs/thresholds.json \
-    --split test \
-    --output-dir ../reports_reproduced
-
-# 3. Kiểm toán phân phối latency theo phần cứng (CPU vs GPU) trên từng split/degradation
-python evaluation/benchmark_latency.py \
-    --manifest-csv ../manifests/dataset_manifest_v2_degraded.csv \
-    --preds-csv ../logs/per_image_eval_log_ufd_v2.csv ../logs/per_image_eval_log_npr_v2.csv \
-    --output-dir ../reports_reproduced
-
-# 4. Chẩn đoán cực tính nhãn & phân tách generator của NPR chỉ trên tập val
-python evaluation/diagnose_npr_val.py \
-    --manifest-csv ../manifests/dataset_manifest_v2_degraded.csv \
-    --npr-preds-csv ../logs/per_image_eval_log_npr_v2.csv \
-    --output-dir ../reports_reproduced
+    --n-bootstrap 1000 \
+    --bootstrap-seed 42 \
+    --output-dir ../reports_reproduced \
+    --sync-readme README.md
 ```
+*(Nếu dùng `venv`/`pip` truyền thống: `pip install -r requirements_eval_lock.txt` rồi chạy phần `python evaluation/reproduce_all_reports.py ...` như trên. Lý do chênh lệch nhỏ ở bản thảo trước `[10.18%, 14.88%]` vs `[10.26%, 15.05%]`: bản thảo Markdown trước được ước lượng tạm bằng bộ sinh số ngẫu nhiên `.NET System.Random(42)` trên PowerShell khi máy local chưa gọi Python, trong khi `evaluation/metrics.py` dùng `numpy.random.default_rng(42)` PCG64 + nội suy phân vị tuyến tính `np.percentile`. Hiện toàn bộ báo cáo và `README.md` đều được sinh tự động 100% từ lệnh đơn Python này với thứ tự cụm khóa cứng `sorted(group_id)`).*
 
 ### 5.2. Chạy lại suy luận từ ảnh trên Google Colab T4 GPU (không trộn phần cứng)
 ```bash

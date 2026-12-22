@@ -1,0 +1,10 @@
+# Khóa cứng phiên bản thư viện phục vụ tái lập tất định 100% (offline evaluation & CI bootstrap)
+# Dùng với Python 3.12:
+#   uv run --python 3.12 --with-requirements requirements_eval_lock.txt python evaluation/reproduce_all_reports.py ...
+# hoặc trong môi trường ảo sạch:
+#   pip install -r requirements_eval_lock.txt
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.6.1
+pillow==11.2.1
+matplotlib==3.10.3
