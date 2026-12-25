@@ -1,4 +1,4 @@
-/* ScamCure Minimalist Web UI — Progressive Disclosure & Zero Disk Persistence */
+/* ScamCure Minimalist Web UI — Fluid Sliding Transitions & Clean Progressive Disclosure */
 (() => {
   "use strict";
 
@@ -19,6 +19,7 @@
   };
 
   const els = {
+    modeTabsNav: document.querySelector(".mode-tabs"),
     btnApiStatus: document.getElementById("btn-api-status"),
     apiStatusText: document.getElementById("api-status-text"),
     apiPanel: document.getElementById("api-settings-panel"),
@@ -42,14 +43,10 @@
     fileInput: document.getElementById("file-input"),
     btnPickFile: document.getElementById("btn-pick-file"),
     btnChangeImage: document.getElementById("btn-change-image"),
-    btnReanalyze: document.getElementById("btn-reanalyze"),
-    btnTestJpeg50: document.getElementById("btn-test-jpeg50"),
-    btnRestoreOriginal: document.getElementById("btn-restore-original"),
 
     previewImg: document.getElementById("preview-img"),
     previewFilename: document.getElementById("preview-filename"),
     previewDimensions: document.getElementById("preview-dimensions"),
-    previewVariantBadge: document.getElementById("preview-variant-badge"),
     previewResizeNote: document.getElementById("preview-resize-note"),
 
     stateLoading: document.getElementById("state-loading"),
@@ -73,14 +70,17 @@
     techSummaryLabel: document.getElementById("tech-summary-label"),
     modelsGrid: document.getElementById("models-grid"),
     latencyBar: document.getElementById("latency-bar"),
+    btnRunRobustness: document.getElementById("btn-run-robustness"),
+    robustnessOutput: document.getElementById("robustness-output"),
 
     historySection: document.getElementById("history-section"),
     historyList: document.getElementById("history-list"),
     btnClearHistory: document.getElementById("btn-clear-history"),
   };
 
-  let originalImagePayload = null;
+  let currentTab = "checker";
   let currentImagePayload = null;
+  let currentResultData = null;
   let lastResultSummaryText = "";
   let lastSpeechText = "";
   let isAnalyzing = false;
@@ -163,16 +163,57 @@
     window.speechSynthesis.speak(utter);
   }
 
+  // --- Smooth Sliding Tab Switcher ---
   function switchMainTab(tabName) {
+    if (tabName === currentTab) return;
     stopSpeaking();
+
     const isChecker = tabName === "checker";
+    currentTab = tabName;
+
+    // Move header glider pill smoothly
+    if (els.modeTabsNav) {
+      els.modeTabsNav.setAttribute("data-active", tabName);
+    }
+
     els.tabBtnChecker.classList.toggle("active", isChecker);
     els.tabBtnChecker.setAttribute("aria-selected", String(isChecker));
-    els.tabPanelChecker.classList.toggle("hidden", !isChecker);
 
     els.tabBtnRecovery.classList.toggle("active", !isChecker);
     els.tabBtnRecovery.setAttribute("aria-selected", String(!isChecker));
-    els.tabPanelRecovery.classList.toggle("hidden", isChecker);
+
+    const incoming = isChecker ? els.tabPanelChecker : els.tabPanelRecovery;
+    const outgoing = isChecker ? els.tabPanelRecovery : els.tabPanelChecker;
+    const animClass = isChecker ? "slide-in-left" : "slide-in-right";
+
+    outgoing.hidden = true;
+    outgoing.classList.remove("slide-in-left", "slide-in-right");
+
+    incoming.hidden = false;
+    incoming.classList.remove("slide-in-left", "slide-in-right");
+    // Trigger reflow to restart smooth directional slide animation
+    void incoming.offsetWidth;
+    incoming.classList.add(animClass);
+  }
+
+  // --- Smooth Accordion Helper ---
+  function toggleSmoothAccordion(accEl, forceOpen, exclusiveGroup) {
+    const trigger = accEl.querySelector(":scope > .smooth-trigger");
+    const isOpen = accEl.classList.contains("is-open");
+    const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+
+    if (nextOpen && exclusiveGroup) {
+      exclusiveGroup.forEach((other) => {
+        if (other !== accEl && other.classList.contains("is-open")) {
+          other.classList.remove("is-open");
+          const otherTrig = other.querySelector(":scope > .smooth-trigger");
+          if (otherTrig) otherTrig.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    accEl.classList.toggle("is-open", nextOpen);
+    if (trigger) trigger.setAttribute("aria-expanded", String(nextOpen));
   }
 
   // --- API Connection ---
@@ -238,7 +279,7 @@
     localStorage.setItem(STORAGE_FONT_KEY, enabled ? "1" : "0");
   }
 
-  // --- Image Preparation & JPEG 50% Simulation ---
+  // --- Image Preparation & In-Memory Social Compression Diagnostic ---
   function loadImageElement(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -306,33 +347,19 @@
       sentH,
       approxBytes,
       wasResized,
-      variant: "original",
     };
   }
 
-  async function createJpeg50Variant(basePayload) {
-    const img = await loadImageElement(basePayload.dataUrl);
+  async function compressToJpeg50DataUrl(sourceDataUrl) {
+    const img = await loadImageElement(sourceDataUrl);
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     canvas.getContext("2d").drawImage(img, 0, 0);
-
-    const compressedUrl = canvas.toDataURL("image/jpeg", 0.5);
-    const baseName = basePayload.filename.replace(/\.[^.]+$/, "");
-    return {
-      dataUrl: compressedUrl,
-      filename: `${baseName}_jpeg50.jpg`,
-      origW: img.naturalWidth,
-      origH: img.naturalHeight,
-      sentW: img.naturalWidth,
-      sentH: img.naturalHeight,
-      approxBytes: estimateBase64Bytes(compressedUrl),
-      wasResized: false,
-      variant: "jpeg_50",
-    };
+    return canvas.toDataURL("image/jpeg", 0.5);
   }
 
-  // --- View Model (Concise, 100% compliant with scientific guardrails) ---
+  // --- View Model ---
   function verdictToTone(verdict) {
     if (verdict === LABEL_AI_SIGNAL) return "alert";
     if (verdict === LABEL_UNCERTAIN) return "uncertain";
@@ -436,11 +463,6 @@
     els.previewFilename.textContent = payload.filename;
     els.previewDimensions.textContent = `${payload.origW}×${payload.origH} · ${formatKb(payload.approxBytes)}`;
 
-    const isJpeg50 = payload.variant === "jpeg_50";
-    els.previewVariantBadge.classList.toggle("hidden", !isJpeg50);
-    els.btnRestoreOriginal.classList.toggle("hidden", !isJpeg50 || !originalImagePayload);
-    els.btnTestJpeg50.classList.toggle("hidden", isJpeg50);
-
     if (payload.wasResized) {
       els.previewResizeNote.textContent = `Đã thu gọn nhẹ về ${payload.sentW}×${payload.sentH} px (< 4 MB).`;
       els.previewResizeNote.classList.remove("hidden");
@@ -449,7 +471,7 @@
     }
   }
 
-  // --- Session History (Only shown when >= 2 items to avoid visual clutter) ---
+  // --- Session History ---
   function renderHistoryStrip() {
     if (sessionHistory.length < 2) {
       els.historySection.classList.add("hidden");
@@ -476,7 +498,6 @@
         stopSpeaking();
         activeHistoryId = item.id;
         currentImagePayload = item.payload;
-        if (item.payload.variant === "original") originalImagePayload = item.payload;
         updatePreviewPanel(item.payload);
         renderResult(item.data, item.e2eMs, false);
         renderHistoryStrip();
@@ -501,6 +522,7 @@
   // --- Render Result ---
   function renderResult(data, e2eMs, saveToHistory = true) {
     stopSpeaking();
+    currentResultData = data;
     const vm = buildPrimaryViewModel(data);
     const models = data.models || {};
     const modelKeys = Object.keys(models);
@@ -535,9 +557,7 @@
     els.techSummaryLabel.textContent = `Chi tiết kỹ thuật (${modelKeys.join(" · ")})`;
 
     els.modelsGrid.innerHTML = "";
-    const summaryLines = [
-      `[ScamCure] Kết quả sơ bộ: ${vm.title}`,
-    ];
+    const summaryLines = [`[ScamCure] Kết quả sơ bộ: ${vm.title}`];
 
     for (const key of modelKeys) {
       const m = models[key];
@@ -581,9 +601,7 @@
       els.modelsGrid.appendChild(box);
     }
 
-    summaryLines.push(
-      `Lưu ý: Không xác nhận ảnh thật hay giao dịch an toàn; không tự kết luận lừa đảo.`
-    );
+    summaryLines.push(`Lưu ý: Không xác nhận ảnh thật hay giao dịch an toàn; không tự kết luận lừa đảo.`);
     lastResultSummaryText = summaryLines.join("\n");
 
     lastSpeechText = [
@@ -594,6 +612,12 @@
     ].join(" ");
 
     els.actionFeedback.textContent = "";
+
+    // Reset background robustness box for the newly loaded image
+    els.robustnessOutput.classList.add("hidden");
+    els.robustnessOutput.innerHTML = "";
+    els.btnRunRobustness.disabled = false;
+    els.btnRunRobustness.textContent = "Chạy kiểm thử nén";
 
     const serverMs = Number(data.server_total_ms || 0).toFixed(1);
     els.latencyBar.innerHTML = `
@@ -608,13 +632,77 @@
     }
   }
 
-  // --- Analyze Flow ---
+  // --- Non-Destructive Background Robustness Check (Inside Tech Details only!) ---
+  async function runBackgroundRobustnessCheck() {
+    if (!currentImagePayload || !currentResultData) return;
+    els.btnRunRobustness.disabled = true;
+    els.btnRunRobustness.textContent = "Đang thử nén...";
+
+    try {
+      const jpeg50Url = await compressToJpeg50DataUrl(currentImagePayload.dataUrl);
+      const base = getApiBaseUrl();
+      const resp = await fetch(`${base}/api/ext/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          image_base64: jpeg50Url,
+          crop_meta: { source: "scamcure-web-ui-robustness-jpeg50" },
+        }),
+      });
+      const degData = await resp.json().catch(() => null);
+      if (!resp.ok || !degData || !degData.ok) {
+        throw new Error((degData && degData.error) || `Lỗi HTTP ${resp.status}`);
+      }
+
+      const origModels = currentResultData.models || {};
+      const degModels = degData.models || {};
+      const rowsHtml = Object.keys(origModels)
+        .map((k) => {
+          const o = origModels[k];
+          const d = degModels[k];
+          if (!d) return "";
+          const same = o.verdict === d.verdict;
+          const status = same ? "Ổn định (giữ kết luận)" : `Đổi → ${shortVerdictLabel(d.verdict)}`;
+          return `
+            <tr>
+              <td><strong>${k}</strong></td>
+              <td>${Number(o.score).toFixed(6)}</td>
+              <td>${Number(d.score).toFixed(6)}</td>
+              <td>${status}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      els.robustnessOutput.innerHTML = `
+        <table class="robustness-table">
+          <thead>
+            <tr>
+              <th>Mô hình</th>
+              <th>Điểm (Ảnh hiện tại)</th>
+              <th>Điểm (Qua nén JPEG 50%)</th>
+              <th>Độ ổn định</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+      els.robustnessOutput.classList.remove("hidden");
+      els.btnRunRobustness.textContent = "Chạy lại kiểm thử";
+    } catch (err) {
+      els.robustnessOutput.textContent = `Không chạy được kiểm thử nén: ${err.message}`;
+      els.robustnessOutput.classList.remove("hidden");
+      els.btnRunRobustness.textContent = "Thử lại";
+    } finally {
+      els.btnRunRobustness.disabled = false;
+    }
+  }
+
+  // --- Core Analyze Flow ---
   async function analyzeCurrentImage() {
     if (!currentImagePayload || isAnalyzing) return;
     stopSpeaking();
     isAnalyzing = true;
-    els.btnReanalyze.disabled = true;
-    els.btnTestJpeg50.disabled = true;
     showWorkspaceState("loading");
 
     const base = getApiBaseUrl();
@@ -627,7 +715,6 @@
           image_base64: currentImagePayload.dataUrl,
           crop_meta: {
             source: "scamcure-web-ui",
-            variant: currentImagePayload.variant,
             was_resized_client: currentImagePayload.wasResized,
           },
         }),
@@ -645,16 +732,13 @@
       showWorkspaceState("error");
     } finally {
       isAnalyzing = false;
-      els.btnReanalyze.disabled = false;
-      els.btnTestJpeg50.disabled = false;
     }
   }
 
   async function handleIncomingFile(file) {
     try {
-      switchMainTab("checker");
+      if (currentTab !== "checker") switchMainTab("checker");
       const prepared = await prepareImageFile(file);
-      originalImagePayload = prepared;
       currentImagePayload = prepared;
       updatePreviewPanel(prepared);
       await analyzeCurrentImage();
@@ -670,10 +754,12 @@
       applyLargeText(!document.documentElement.classList.contains("large-text"));
     });
 
+    // Smooth API Settings Drawer
     const toggleApiPanel = (forceOpen) => {
-      const shouldOpen =
-        typeof forceOpen === "boolean" ? forceOpen : els.apiPanel.classList.contains("hidden");
-      els.apiPanel.classList.toggle("hidden", !shouldOpen);
+      const isOpen = els.apiPanel.classList.contains("is-open");
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+      els.apiPanel.classList.toggle("is-open", shouldOpen);
+      els.apiPanel.setAttribute("aria-hidden", String(!shouldOpen));
       els.btnApiStatus.setAttribute("aria-expanded", String(shouldOpen));
       if (shouldOpen) {
         els.inputApiBase.value = normalizeBaseUrl(localStorage.getItem(STORAGE_API_KEY));
@@ -692,6 +778,7 @@
       await checkApiHealth();
     });
 
+    // Sliding Tabs
     els.tabBtnChecker.addEventListener("click", () => switchMainTab("checker"));
     els.tabBtnRecovery.addEventListener("click", () => switchMainTab("recovery"));
     els.btnJumpRecovery.addEventListener("click", () => {
@@ -699,15 +786,21 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
-    // Exclusive accordion behavior on Tab 2 so only 1 situation opens at a time
-    const recoveryItems = document.querySelectorAll(".recovery-item");
-    recoveryItems.forEach((det) => {
-      det.addEventListener("toggle", () => {
-        if (det.open) {
+    // Bind all Smooth Accordions (exclusive inside .recovery-accordion-stack & .helper-pills)
+    const recoveryGroup = Array.from(document.querySelectorAll(".recovery-item"));
+    const helperGroup = Array.from(document.querySelectorAll(".pill-accordion"));
+
+    document.querySelectorAll(".smooth-accordion").forEach((acc) => {
+      const trig = acc.querySelector(":scope > .smooth-trigger");
+      if (!trig) return;
+      trig.addEventListener("click", () => {
+        if (recoveryGroup.includes(acc)) {
           stopSpeaking();
-          recoveryItems.forEach((other) => {
-            if (other !== det) other.open = false;
-          });
+          toggleSmoothAccordion(acc, undefined, recoveryGroup);
+        } else if (helperGroup.includes(acc)) {
+          toggleSmoothAccordion(acc, undefined, helperGroup);
+        } else {
+          toggleSmoothAccordion(acc);
         }
       });
     });
@@ -719,6 +812,7 @@
       });
     });
 
+    // Upload & Drag-Drop & Paste
     els.btnPickFile.addEventListener("click", (e) => {
       e.stopPropagation();
       els.fileInput.click();
@@ -732,23 +826,8 @@
     });
 
     els.btnChangeImage.addEventListener("click", () => els.fileInput.click());
-    els.btnReanalyze.addEventListener("click", () => analyzeCurrentImage());
     els.btnRetryAnalyze.addEventListener("click", () => analyzeCurrentImage());
-
-    els.btnTestJpeg50.addEventListener("click", async () => {
-      if (!originalImagePayload || isAnalyzing) return;
-      const compressed = await createJpeg50Variant(originalImagePayload);
-      currentImagePayload = compressed;
-      updatePreviewPanel(compressed);
-      await analyzeCurrentImage();
-    });
-
-    els.btnRestoreOriginal.addEventListener("click", async () => {
-      if (!originalImagePayload || isAnalyzing) return;
-      currentImagePayload = originalImagePayload;
-      updatePreviewPanel(originalImagePayload);
-      await analyzeCurrentImage();
-    });
+    els.btnRunRobustness.addEventListener("click", () => runBackgroundRobustnessCheck());
 
     els.fileInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
