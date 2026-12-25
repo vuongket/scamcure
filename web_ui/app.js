@@ -44,6 +44,7 @@
     btnPickFile: document.getElementById("btn-pick-file"),
     btnChangeImage: document.getElementById("btn-change-image"),
 
+    previewStage: document.getElementById("preview-stage"),
     previewImg: document.getElementById("preview-img"),
     previewFilename: document.getElementById("preview-filename"),
     previewDimensions: document.getElementById("preview-dimensions"),
@@ -422,10 +423,23 @@
     };
   }
 
+  function verdictIconSvg(tone) {
+    if (tone === "alert") {
+      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+    }
+    if (tone === "uncertain") {
+      return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+    }
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12.01" y2="16.5"/></svg>`;
+  }
+
   function showWorkspaceState(stateName) {
     els.stateLoading.classList.toggle("hidden", stateName !== "loading");
     els.stateError.classList.toggle("hidden", stateName !== "error");
     els.stateResult.classList.toggle("hidden", stateName !== "result");
+    if (els.previewStage) {
+      els.previewStage.classList.toggle("is-scanning", stateName === "loading");
+    }
   }
 
   function updatePreviewPanel(payload) {
@@ -503,7 +517,7 @@
 
     els.verdictIcon.classList.remove("tone-neutral", "tone-uncertain", "tone-alert");
     els.verdictIcon.classList.add(`tone-${vm.tone}`);
-    els.verdictIcon.textContent = vm.icon;
+    els.verdictIcon.innerHTML = verdictIconSvg(vm.tone);
 
     els.verdictTitle.textContent = vm.title;
     els.verdictPlainExplanation.textContent = vm.explanation;

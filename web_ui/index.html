@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ScamCure</title>
+  <title>ScamCure — Kiểm tra dấu hiệu ảnh AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -13,14 +13,15 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <div class="ambient-bg" aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">Đến nội dung chính</a>
 
-  <!-- Minimal Header -->
+  <!-- Frosted Glass Header -->
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
             <path
               d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"
               stroke="currentColor"
@@ -82,7 +83,7 @@
           id="btn-font-toggle"
           class="btn-ghost"
           aria-pressed="false"
-          title="Cỡ chữ lớn"
+          title="Bật cỡ chữ lớn"
         >
           A+
         </button>
@@ -105,7 +106,11 @@
           <div class="container">
             <div class="api-panel-head">
               <strong>Địa chỉ máy chủ ScamCure</strong>
-              <button type="button" id="btn-close-api-panel" class="btn-icon" aria-label="Đóng">✕</button>
+              <button type="button" id="btn-close-api-panel" class="btn-icon" aria-label="Đóng">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+              </button>
             </div>
             <div class="api-form-row">
               <label class="sr-only" for="input-api-base">URL máy chủ ScamCure</label>
@@ -125,77 +130,98 @@
     </div>
   </header>
 
-  <!-- Main Content with Smooth Sliding Tab Viewport -->
+  <!-- Main Content with Concurrent Sliding Tab Viewport -->
   <main id="main-content" class="container main-wrap">
     <div class="tab-viewport">
-      <!-- TAB 1: Minimal AI Image Checker -->
+      <!-- TAB 1: Minimal Clean Tech AI Image Checker -->
       <div
         id="tab-panel-checker"
         class="tab-panel is-active"
         role="tabpanel"
         aria-labelledby="tab-btn-checker"
       >
-        <!-- Empty Upload State -->
+        <!-- Empty Upload Stage -->
         <section id="upload-section" class="upload-stage" aria-label="Tải ảnh cần kiểm tra">
+          <div class="hero-kicker">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            <span>Xử lý tạm trên RAM · Không lưu ảnh</span>
+          </div>
+
           <h1 class="stage-title">Kiểm tra dấu hiệu ảnh AI</h1>
 
-          <div
-            id="drop-zone"
-            class="card drop-zone"
-            tabindex="0"
-            role="button"
-            aria-label="Chọn ảnh từ máy, kéo thả hoặc dán Ctrl+V"
-          >
-            <input
-              type="file"
-              id="file-input"
-              class="sr-only"
-              accept="image/png,image/jpeg,image/webp,image/bmp"
-            />
+          <!-- Outer Bezel Frame (Linear / Apple surface depth) -->
+          <div class="upload-bezel">
+            <div
+              id="drop-zone"
+              class="drop-zone"
+              tabindex="0"
+              role="button"
+              aria-label="Chọn ảnh từ máy, kéo thả hoặc dán Ctrl+V"
+            >
+              <input
+                type="file"
+                id="file-input"
+                class="sr-only"
+                accept="image/png,image/jpeg,image/webp,image/bmp"
+              />
 
-            <div class="drop-icon" aria-hidden="true">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M4 16.5V17.5C4 18.88 5.12 20 6.5 20H17.5C18.88 20 20 18.88 20 17.5V16.5"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M12 4V15M12 4L7.8 8.2M12 4L16.2 8.2"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <!-- Subtle Viewfinder Corners -->
+              <span class="vf-corner vf-tl" aria-hidden="true"></span>
+              <span class="vf-corner vf-tr" aria-hidden="true"></span>
+              <span class="vf-corner vf-bl" aria-hidden="true"></span>
+              <span class="vf-corner vf-br" aria-hidden="true"></span>
+
+              <div class="drop-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="4" />
+                  <circle cx="9" cy="9" r="1.5" />
+                  <path d="M21 15l-4.5-4.5a2 2 0 0 0-2.8 0L6 18" />
+                </svg>
+              </div>
+
+              <button type="button" id="btn-pick-file" class="btn-primary btn-lg">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <span>Chọn ảnh để kiểm tra</span>
+              </button>
+
+              <p class="drop-sub">
+                Hoặc kéo thả ảnh vào đây · Dán nhanh <kbd>Ctrl</kbd><kbd>V</kbd>
+              </p>
+
+              <div class="format-strip" aria-hidden="true">
+                <span>JPG</span>
+                <span>PNG</span>
+                <span>WEBP</span>
+                <span class="dot-sep">·</span>
+                <span>Tối đa 4 MB</span>
+              </div>
             </div>
-
-            <button type="button" id="btn-pick-file" class="btn-primary btn-lg">
-              Chọn ảnh để kiểm tra
-            </button>
-
-            <p class="drop-sub">
-              Hoặc kéo thả ảnh · Dán <kbd>Ctrl</kbd> + <kbd>V</kbd>
-            </p>
-
-            <span class="privacy-tag">Không lưu ảnh trên máy chủ</span>
           </div>
 
           <!-- Smooth Click-to-Reveal Info Pills -->
           <div class="helper-pills">
             <div class="smooth-accordion pill-accordion">
               <button type="button" class="smooth-trigger pill-trigger" aria-expanded="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 16v-4M12 8h.01" />
+                </svg>
                 <span>Cách dùng nhanh</span>
-                <span class="summary-chevron" aria-hidden="true">▾</span>
+                <svg class="summary-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
               </button>
               <div class="smooth-panel">
                 <div class="smooth-panel-inner">
                   <div class="pill-popover card">
                     <ol class="compact-list">
-                      <li><strong>Tải ảnh gốc</strong> (ảnh chụp màn hình/qua MXH có thể giảm tín hiệu).</li>
+                      <li><strong>Tải ảnh gốc</strong> (ảnh chụp màn hình hoặc gửi qua MXH có thể giảm tín hiệu).</li>
                       <li><strong>Xem 1 trong 3 mức tín hiệu</strong> từ các mô hình độc lập.</li>
-                      <li><strong>Kiểm chứng bình tĩnh</strong> qua người thân trước khi tin hay chuyển tiền.</li>
+                      <li><strong>Kiểm chứng bình tĩnh</strong> qua người thân trước khi tin tưởng hay chuyển tiền.</li>
                     </ol>
                   </div>
                 </div>
@@ -204,8 +230,13 @@
 
             <div class="smooth-accordion pill-accordion">
               <button type="button" class="smooth-trigger pill-trigger" aria-expanded="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 3h12l4 6-10 13L2 9z" />
+                </svg>
                 <span>Tiện ích khoanh vùng trên web</span>
-                <span class="summary-chevron" aria-hidden="true">▾</span>
+                <svg class="summary-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
               </button>
               <div class="smooth-panel">
                 <div class="smooth-panel-inner">
@@ -223,11 +254,12 @@
 
         <!-- Active Inspection Workspace -->
         <section id="workspace-section" class="workspace hidden" aria-label="Kết quả kiểm tra">
-          <!-- Left: Pure Consumer Photo Card (Zero technical jargon) -->
+          <!-- Left: Pure Consumer Photo Card with Scan Beam -->
           <div class="workspace-left">
             <div class="card preview-card">
-              <div class="preview-stage">
+              <div id="preview-stage" class="preview-stage">
                 <img id="preview-img" src="" alt="Ảnh đang kiểm tra" />
+                <div class="scan-beam" aria-hidden="true"></div>
               </div>
 
               <div class="preview-meta-row">
@@ -238,8 +270,13 @@
               <p id="preview-resize-note" class="inline-note hidden"></p>
 
               <div class="preview-actions">
-                <button type="button" id="btn-change-image" class="btn-primary btn-full">
-                  Chọn ảnh khác
+                <button type="button" id="btn-change-image" class="btn-secondary btn-full">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                  <span>Chọn ảnh khác</span>
                 </button>
               </div>
             </div>
@@ -247,15 +284,22 @@
 
           <!-- Right: Verdict + Smooth Accordions -->
           <div class="workspace-right">
-            <!-- Loading -->
+            <!-- Loading Shimmer Card -->
             <div id="state-loading" class="card state-card hidden" role="status" aria-live="polite">
               <div class="spinner" aria-hidden="true"></div>
-              <h2 class="state-title">Đang kiểm tra ảnh...</h2>
+              <h2 class="state-title">Đang đối chiếu tín hiệu ảnh...</h2>
+              <p class="state-desc">Xử lý trực tiếp trên bộ nhớ tạm (RAM)</p>
             </div>
 
-            <!-- Error -->
+            <!-- Error Card -->
             <div id="state-error" class="card state-card hidden" role="alert">
-              <div class="verdict-icon-wrap tone-alert" aria-hidden="true">!</div>
+              <div class="verdict-icon-wrap tone-alert" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+              </div>
               <h2 class="state-title">Chưa kết nối được máy chủ</h2>
               <p id="error-message" class="state-desc"></p>
               <div class="error-actions">
@@ -271,7 +315,7 @@
               <!-- Core Verdict Card -->
               <article id="verdict-card" class="card verdict-card tone-neutral">
                 <div class="verdict-top">
-                  <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true">i</div>
+                  <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true"></div>
                   <div class="verdict-heading-group">
                     <span class="eyebrow">TÍN HIỆU SƠ BỘ</span>
                     <h2 id="verdict-title" class="verdict-title">—</h2>
@@ -289,8 +333,12 @@
                 </div>
 
                 <div class="verdict-footer-actions">
-                  <button type="button" id="btn-copy-summary" class="btn-secondary">
-                    Sao chép gửi người thân
+                  <button type="button" id="btn-copy-summary" class="btn-secondary btn-sm">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    <span>Sao chép gửi người thân</span>
                   </button>
                 </div>
                 <p id="action-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
@@ -300,7 +348,9 @@
               <div class="card smooth-accordion accordion-card">
                 <button type="button" class="smooth-trigger accordion-summary" aria-expanded="false">
                   <span>Nên làm gì tiếp theo?</span>
-                  <span class="summary-chevron" aria-hidden="true">▾</span>
+                  <svg class="summary-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
                 </button>
                 <div class="smooth-panel">
                   <div class="smooth-panel-inner">
@@ -318,7 +368,9 @@
               <div id="tech-details" class="card smooth-accordion accordion-card">
                 <button type="button" class="smooth-trigger accordion-summary" aria-expanded="false">
                   <span id="tech-summary-label">Chi tiết kỹ thuật (Điểm nghi ngờ &amp; Độ trễ)</span>
-                  <span class="summary-chevron" aria-hidden="true">▾</span>
+                  <svg class="summary-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
                 </button>
                 <div class="smooth-panel">
                   <div class="smooth-panel-inner">
@@ -326,13 +378,13 @@
                       <div id="models-grid" class="models-grid"></div>
                       <div id="latency-bar" class="latency-bar"></div>
 
-                      <!-- Robustness / Social Compression Diagnostic (Tucked cleanly inside Tech Details!) -->
+                      <!-- Robustness / Social Compression Diagnostic -->
                       <div class="robustness-box">
                         <div class="robustness-head">
                           <div>
                             <strong>Kiểm thử độ bền khi ảnh qua mạng xã hội</strong>
                             <p class="robustness-sub">
-                              Mô phỏng trường hợp ảnh này bị nén (JPEG 50%) khi gửi qua Zalo/Messenger để xem tín hiệu có đổi không.
+                              Mô phỏng nén JPEG 50% (như khi gửi qua Zalo/Messenger) để đối chiếu độ ổn định tín hiệu.
                             </p>
                           </div>
                           <button type="button" id="btn-run-robustness" class="btn-secondary btn-sm">
@@ -372,6 +424,11 @@
         aria-hidden="true"
         inert
       >
+        <div class="hero-kicker">
+          <span class="kicker-dot kicker-dot-amber" aria-hidden="true"></span>
+          <span>Hướng dẫn ứng phó nhanh</span>
+        </div>
+
         <h1 class="stage-title">Bạn đang gặp tình huống nào?</h1>
         <p class="stage-sub">Bấm vào đúng mục bên dưới để xem ngay 4 việc cần làm.</p>
 
@@ -379,9 +436,16 @@
           <!-- 1. Mất tiền -->
           <div class="card smooth-accordion recovery-item">
             <button type="button" class="smooth-trigger recovery-summary" aria-expanded="false">
-              <span class="recovery-badge">1</span>
+              <span class="recovery-badge" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="3" />
+                  <line x1="2" y1="10" x2="22" y2="10" />
+                </svg>
+              </span>
               <span class="recovery-heading">Mất tiền</span>
-              <span class="summary-chevron" aria-hidden="true">▾</span>
+              <svg class="summary-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </button>
             <div class="smooth-panel">
               <div class="smooth-panel-inner">
@@ -397,7 +461,10 @@
                   </ol>
                   <div class="police-contact-row" aria-label="Liên hệ Bộ Công an">
                     <a href="tel:0692345860" class="btn-primary btn-sm police-call-btn">
-                      📞 Gọi Bộ Công an: 0692.345.860
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                      <span>Gọi Bộ Công an: 0692.345.860</span>
                     </a>
                     <button type="button" class="btn-ghost btn-sm btn-copy-hotline" data-phone="0692345860">
                       Sao chép
@@ -411,9 +478,16 @@
           <!-- 2. Mất tài khoản -->
           <div class="card smooth-accordion recovery-item">
             <button type="button" class="smooth-trigger recovery-summary" aria-expanded="false">
-              <span class="recovery-badge">2</span>
+              <span class="recovery-badge" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </span>
               <span class="recovery-heading">Mất tài khoản</span>
-              <span class="summary-chevron" aria-hidden="true">▾</span>
+              <svg class="summary-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </button>
             <div class="smooth-panel">
               <div class="smooth-panel-inner">
@@ -426,7 +500,10 @@
                   </ol>
                   <div class="police-contact-row" aria-label="Liên hệ Bộ Công an">
                     <a href="tel:0692345860" class="btn-primary btn-sm police-call-btn">
-                      📞 Gọi Bộ Công an: 0692.345.860
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                      <span>Gọi Bộ Công an: 0692.345.860</span>
                     </a>
                     <button type="button" class="btn-ghost btn-sm btn-copy-hotline" data-phone="0692345860">
                       Sao chép
@@ -440,9 +517,16 @@
           <!-- 3. Lộ thông tin cá nhân -->
           <div class="card smooth-accordion recovery-item">
             <button type="button" class="smooth-trigger recovery-summary" aria-expanded="false">
-              <span class="recovery-badge">3</span>
+              <span class="recovery-badge" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </span>
               <span class="recovery-heading">Lộ thông tin cá nhân</span>
-              <span class="summary-chevron" aria-hidden="true">▾</span>
+              <svg class="summary-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </button>
             <div class="smooth-panel">
               <div class="smooth-panel-inner">
@@ -458,7 +542,10 @@
                   </ol>
                   <div class="police-contact-row" aria-label="Liên hệ Bộ Công an">
                     <a href="tel:0692345860" class="btn-primary btn-sm police-call-btn">
-                      📞 Gọi Bộ Công an: 0692.345.860
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                      <span>Gọi Bộ Công an: 0692.345.860</span>
                     </a>
                     <button type="button" class="btn-ghost btn-sm btn-copy-hotline" data-phone="0692345860">
                       Sao chép
