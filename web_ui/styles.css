@@ -56,6 +56,176 @@ html.large-text {
   --font-size-base: 20px;
 }
 
+/* Linear / Apple Dark Theme Palette */
+html.dark {
+  --bg-page: #0b0f17;
+  --bg-surface: #121826;
+  --bg-subtle: #1a2234;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #7c8ba1;
+
+  --accent: #38bdf8;
+  --accent-hover: #0ea5e9;
+  --accent-soft: rgba(56, 189, 248, 0.13);
+  --accent-border: rgba(56, 189, 248, 0.3);
+
+  --tone-neutral-bg: rgba(14, 116, 144, 0.16);
+  --tone-neutral-border: rgba(56, 189, 248, 0.3);
+  --tone-neutral-accent: #7dd3fc;
+
+  --tone-uncertain-bg: rgba(180, 83, 9, 0.17);
+  --tone-uncertain-border: rgba(251, 191, 36, 0.3);
+  --tone-uncertain-accent: #fcd34d;
+
+  --tone-alert-bg: rgba(185, 28, 28, 0.17);
+  --tone-alert-border: rgba(248, 113, 113, 0.32);
+  --tone-alert-accent: #fca5a5;
+
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 12px 30px -10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-bezel:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 22px 50px -14px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+html.dark .ambient-bg {
+  background:
+    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 85% 5%, rgba(99, 102, 241, 0.1), transparent 65%),
+    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+html.dark .site-header {
+  background: rgba(11, 15, 23, 0.78);
+}
+
+html.dark .mode-tabs {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark .tab-glider {
+  background: #1d2638;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.dark .stage-title {
+  background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+html.dark .hero-kicker {
+  background: rgba(18, 24, 38, 0.85);
+}
+
+html.dark .upload-bezel {
+  background: rgba(18, 24, 38, 0.72);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .drop-zone {
+  background: linear-gradient(180deg, #131b2b 0%, #0f1624 100%);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+html.dark .drop-zone:hover,
+html.dark .drop-zone.drag-over {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: linear-gradient(180deg, #162236 0%, #111c2e 100%);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.18);
+}
+
+html.dark .vf-corner {
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+html.dark .drop-zone:hover .vf-corner,
+html.dark .drop-zone.drag-over .vf-corner {
+  border-color: rgba(56, 189, 248, 0.8);
+}
+
+html.dark kbd {
+  color: #e2e8f0;
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+html.dark .pill-trigger,
+html.dark .btn-secondary,
+html.dark .text-input {
+  background: #161e2e;
+  color: var(--text-primary);
+}
+
+html.dark .btn-secondary:hover:not(:disabled),
+html.dark .accordion-summary:hover,
+html.dark .recovery-summary:hover,
+html.dark .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html.dark .api-panel {
+  background: rgba(15, 21, 33, 0.96);
+}
+
+html.dark .status-online {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: #6ee7b7;
+}
+
+html.dark .status-offline {
+  background: rgba(234, 88, 12, 0.14);
+  border-color: rgba(251, 146, 60, 0.32);
+  color: #fdba74;
+}
+
+html.dark .verdict-icon-wrap.tone-neutral {
+  background: rgba(56, 189, 248, 0.18);
+}
+
+html.dark .verdict-icon-wrap.tone-uncertain {
+  background: rgba(251, 191, 36, 0.18);
+}
+
+html.dark .verdict-icon-wrap.tone-alert {
+  background: rgba(248, 113, 113, 0.18);
+}
+
+html.dark .summary-model-pill,
+html.dark .guardrail-compact {
+  background: rgba(11, 15, 23, 0.55);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .model-box,
+html.dark .robustness-box {
+  background: #0f1522;
+}
+
+html.dark .model-box-experimental {
+  background: rgba(56, 189, 248, 0.06);
+}
+
+html.dark .threshold-marker {
+  background: #f8fafc;
+  border-color: #0b0f17;
+}
+
+.btn-theme {
+  padding: 0.35rem 0.55rem;
+}
+
 *,
 *::before,
 *::after {

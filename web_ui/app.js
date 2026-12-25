@@ -11,6 +11,7 @@
   const MAX_HISTORY_ITEMS = 6;
   const STORAGE_API_KEY = "scamcure_web_api_base";
   const STORAGE_FONT_KEY = "scamcure_web_large_text";
+  const STORAGE_THEME_KEY = "scamcure_web_dark_theme";
 
   const MODEL_META = {
     UFD: { title: "UFD (CLIP:ViT-L/14)", role: "Mô hình nền", experimental: false },
@@ -27,6 +28,9 @@
     inputApiBase: document.getElementById("input-api-base"),
     btnSaveApi: document.getElementById("btn-save-api"),
     apiHealthDetail: document.getElementById("api-health-detail"),
+    btnThemeToggle: document.getElementById("btn-theme-toggle"),
+    iconMoon: document.getElementById("icon-moon"),
+    iconSun: document.getElementById("icon-sun"),
     btnFontToggle: document.getElementById("btn-font-toggle"),
     linkGradioBackup: document.getElementById("link-gradio-backup"),
 
@@ -251,6 +255,15 @@
     document.documentElement.classList.toggle("large-text", enabled);
     els.btnFontToggle.setAttribute("aria-pressed", String(enabled));
     localStorage.setItem(STORAGE_FONT_KEY, enabled ? "1" : "0");
+  }
+
+  function applyDarkTheme(enabled) {
+    document.documentElement.classList.toggle("dark", enabled);
+    els.btnThemeToggle.setAttribute("aria-pressed", String(enabled));
+    els.btnThemeToggle.title = enabled ? "Chuyển giao diện sáng" : "Chuyển giao diện tối";
+    els.iconMoon.classList.toggle("hidden", enabled);
+    els.iconSun.classList.toggle("hidden", !enabled);
+    localStorage.setItem(STORAGE_THEME_KEY, enabled ? "1" : "0");
   }
 
   // --- Image Preparation & In-Memory Social Compression Diagnostic ---
@@ -726,6 +739,11 @@
 
   // --- Events ---
   function bindEvents() {
+    applyDarkTheme(localStorage.getItem(STORAGE_THEME_KEY) === "1");
+    els.btnThemeToggle.addEventListener("click", () => {
+      applyDarkTheme(!document.documentElement.classList.contains("dark"));
+    });
+
     applyLargeText(localStorage.getItem(STORAGE_FONT_KEY) === "1");
     els.btnFontToggle.addEventListener("click", () => {
       applyLargeText(!document.documentElement.classList.contains("large-text"));
