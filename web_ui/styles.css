@@ -249,9 +249,15 @@ input:focus-visible {
   border-color: var(--accent-hover);
 }
 
-.btn-speak[aria-pressed="true"] {
-  background: #94560e;
-  border-color: #94560e;
+.police-contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.police-call-btn {
+  text-decoration: none;
 }
 
 .btn-lg {

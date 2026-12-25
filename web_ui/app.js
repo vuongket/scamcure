@@ -61,8 +61,6 @@
     verdictTitle: document.getElementById("verdict-title"),
     verdictModelPills: document.getElementById("verdict-model-pills"),
     verdictPlainExplanation: document.getElementById("verdict-plain-explanation"),
-    btnSpeakResult: document.getElementById("btn-speak-result"),
-    speakBtnLabel: document.getElementById("speak-btn-label"),
     btnCopySummary: document.getElementById("btn-copy-summary"),
     actionFeedback: document.getElementById("action-feedback"),
 
@@ -82,93 +80,16 @@
   let currentImagePayload = null;
   let currentResultData = null;
   let lastResultSummaryText = "";
-  let lastSpeechText = "";
   let isAnalyzing = false;
-  let isSpeaking = false;
-  let activeGuideBtn = null;
 
   let sessionHistory = [];
   let activeHistoryId = null;
-
-  // --- Vietnamese Speech Synthesis ---
-  function stopSpeaking() {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    isSpeaking = false;
-    els.btnSpeakResult.setAttribute("aria-pressed", "false");
-    els.speakBtnLabel.textContent = "Nghe đọc";
-    if (activeGuideBtn) {
-      activeGuideBtn.textContent = "🔊 Nghe đọc";
-      activeGuideBtn = null;
-    }
-  }
-
-  function pickViVoice() {
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("vi")) || null;
-  }
-
-  function speakCurrentResult() {
-    if (!("speechSynthesis" in window)) {
-      els.actionFeedback.textContent = "Trình duyệt chưa hỗ trợ đọc giọng nói.";
-      return;
-    }
-    if (isSpeaking && !activeGuideBtn) {
-      stopSpeaking();
-      return;
-    }
-    if (!lastSpeechText) return;
-
-    stopSpeaking();
-    const utter = new SpeechSynthesisUtterance(lastSpeechText);
-    utter.lang = "vi-VN";
-    utter.rate = 0.94;
-    const vi = pickViVoice();
-    if (vi) utter.voice = vi;
-
-    utter.onstart = () => {
-      isSpeaking = true;
-      els.btnSpeakResult.setAttribute("aria-pressed", "true");
-      els.speakBtnLabel.textContent = "Dừng đọc";
-    };
-    utter.onend = () => stopSpeaking();
-    utter.onerror = () => stopSpeaking();
-    window.speechSynthesis.speak(utter);
-  }
-
-  function speakArbitraryText(text, guideBtn) {
-    if (!("speechSynthesis" in window)) {
-      alert("Trình duyệt chưa hỗ trợ đọc giọng nói.");
-      return;
-    }
-    if (isSpeaking && activeGuideBtn === guideBtn) {
-      stopSpeaking();
-      return;
-    }
-    stopSpeaking();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "vi-VN";
-    utter.rate = 0.94;
-    const vi = pickViVoice();
-    if (vi) utter.voice = vi;
-
-    utter.onstart = () => {
-      isSpeaking = true;
-      activeGuideBtn = guideBtn;
-      guideBtn.textContent = "⏹ Dừng đọc";
-    };
-    utter.onend = () => stopSpeaking();
-    utter.onerror = () => stopSpeaking();
-    window.speechSynthesis.speak(utter);
-  }
 
   let tabCollapseTimer = null;
 
   // --- Concurrent Dual-Panel Sliding Tab Switcher (60fps, Zero Clip, Zero Jump) ---
   function switchMainTab(tabName) {
     if (tabName === currentTab) return;
-    stopSpeaking();
     if (tabCollapseTimer) {
       clearTimeout(tabCollapseTimer);
       tabCollapseTimer = null;
@@ -547,7 +468,6 @@
         </div>
       `;
       btn.addEventListener("click", () => {
-        stopSpeaking();
         activeHistoryId = item.id;
         currentImagePayload = item.payload;
         updatePreviewPanel(item.payload);
@@ -573,7 +493,6 @@
 
   // --- Render Result ---
   function renderResult(data, e2eMs, saveToHistory = true) {
-    stopSpeaking();
     currentResultData = data;
     const vm = buildPrimaryViewModel(data);
     const models = data.models || {};
@@ -655,13 +574,6 @@
 
     summaryLines.push(`Lưu ý: Không xác nhận ảnh thật hay giao dịch an toàn; không tự kết luận lừa đảo.`);
     lastResultSummaryText = summaryLines.join("\n");
-
-    lastSpeechText = [
-      `Kết quả sơ bộ: ${vm.title}.`,
-      vm.explanation,
-      "Lưu ý: Kết quả không xác nhận ảnh thật hay giao dịch an toàn, và không tự kết luận lừa đảo.",
-      ...vm.guidance,
-    ].join(" ");
 
     els.actionFeedback.textContent = "";
 
@@ -753,7 +665,6 @@
   // --- Core Analyze Flow ---
   async function analyzeCurrentImage() {
     if (!currentImagePayload || isAnalyzing) return;
-    stopSpeaking();
     isAnalyzing = true;
     showWorkspaceState("loading");
 
@@ -849,7 +760,6 @@
       if (!trig) return;
       trig.addEventListener("click", () => {
         if (recoveryGroup.includes(acc)) {
-          stopSpeaking();
           toggleSmoothAccordion(acc, undefined, recoveryGroup);
         } else if (helperGroup.includes(acc)) {
           toggleSmoothAccordion(acc, undefined, helperGroup);
@@ -859,10 +769,19 @@
       });
     });
 
-    document.querySelectorAll(".btn-speak-guide").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const speech = btn.getAttribute("data-guide-speech");
-        if (speech) speakArbitraryText(speech, btn);
+    document.querySelectorAll(".btn-copy-hotline").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const phone = btn.getAttribute("data-phone") || "0692345860";
+        try {
+          await navigator.clipboard.writeText(phone);
+          const orig = btn.textContent;
+          btn.textContent = "Đã sao chép!";
+          setTimeout(() => {
+            btn.textContent = orig;
+          }, 1800);
+        } catch {
+          alert(`Số đường dây nóng Bộ Công an: ${phone}`);
+        }
       });
     });
 
@@ -918,8 +837,6 @@
       }
     });
 
-    els.btnSpeakResult.addEventListener("click", () => speakCurrentResult());
-
     els.btnCopySummary.addEventListener("click", async () => {
       if (!lastResultSummaryText) return;
       try {
@@ -935,8 +852,6 @@
       activeHistoryId = null;
       renderHistoryStrip();
     });
-
-    window.addEventListener("beforeunload", () => stopSpeaking());
   }
 
   bindEvents();
