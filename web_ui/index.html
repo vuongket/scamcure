@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ScamCure — Kiểm tra dấu hiệu ảnh AI</title>
+  <title>ScamCure</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -13,14 +13,14 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+  <a class="skip-link" href="#main-content">Đến nội dung chính</a>
 
-  <!-- Header -->
+  <!-- Minimal Header -->
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
             <path
               d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"
               stroke="currentColor"
@@ -36,11 +36,32 @@
             />
           </svg>
         </div>
-        <div class="brand-text">
-          <span class="brand-name">ScamCure</span>
-          <span class="brand-tagline">Hỗ trợ kiểm tra dấu hiệu ảnh AI</span>
-        </div>
+        <span class="brand-name">ScamCure</span>
       </div>
+
+      <!-- Primary Mode Switcher right in Header -->
+      <nav class="mode-tabs" role="tablist" aria-label="Chức năng chính">
+        <button
+          type="button"
+          id="tab-btn-checker"
+          class="mode-tab active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="tab-panel-checker"
+        >
+          Kiểm tra ảnh
+        </button>
+        <button
+          type="button"
+          id="tab-btn-recovery"
+          class="mode-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-panel-recovery"
+        >
+          Sau khi bị lừa
+        </button>
+      </nav>
 
       <div class="header-actions">
         <button
@@ -49,10 +70,10 @@
           class="status-pill status-checking"
           aria-expanded="false"
           aria-controls="api-settings-panel"
-          title="Cấu hình địa chỉ máy chủ phân tích"
+          title="Kết nối máy chủ"
         >
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="api-status-text">Đang kiểm tra máy chủ...</span>
+          <span id="api-status-text">Kết nối...</span>
         </button>
 
         <button
@@ -60,50 +81,40 @@
           id="btn-font-toggle"
           class="btn-ghost"
           aria-pressed="false"
-          title="Bật/tắt cỡ chữ lớn dễ đọc"
+          title="Cỡ chữ lớn"
         >
-          <span aria-hidden="true">A+</span> Chữ lớn
+          A+
         </button>
 
         <a
           id="link-gradio-backup"
-          class="btn-ghost btn-gradio-link"
+          class="btn-ghost"
           href="/"
-          title="Mở giao diện kỹ thuật Gradio (dự phòng)"
+          title="Mở bản kỹ thuật Gradio"
         >
-          Bản kỹ thuật
+          Gradio
         </a>
       </div>
     </div>
 
-    <!-- Collapsible API Settings Drawer -->
-    <div id="api-settings-panel" class="api-panel hidden" role="region" aria-label="Cấu hình máy chủ ScamCure">
+    <!-- Collapsible API Settings Drawer (Hidden until status pill clicked) -->
+    <div id="api-settings-panel" class="api-panel hidden" role="region" aria-label="Cấu hình máy chủ">
       <div class="container api-panel-inner">
         <div class="api-panel-head">
-          <div>
-            <strong>Địa chỉ máy chủ phân tích (ScamCure API)</strong>
-            <p class="muted-sm">
-              Khi mở trực tiếp từ link Colab (<code>/ui/</code>), hệ thống tự động kết nối cùng máy chủ.
-              Nếu mở file HTML riêng trên máy, hãy dán link <code>https://...gradio.live</code> vào ô bên dưới.
-            </p>
-          </div>
-          <button type="button" id="btn-close-api-panel" class="btn-icon" aria-label="Đóng cài đặt">
-            ✕
-          </button>
+          <strong>Địa chỉ máy chủ ScamCure</strong>
+          <button type="button" id="btn-close-api-panel" class="btn-icon" aria-label="Đóng">✕</button>
         </div>
-
         <div class="api-form-row">
           <label class="sr-only" for="input-api-base">URL máy chủ ScamCure</label>
           <input
             type="url"
             id="input-api-base"
             class="text-input"
-            placeholder="Ví dụ: https://xxxx.gradio.live hoặc để trống nếu dùng cùng máy chủ"
+            placeholder="https://xxxx.gradio.live (để trống nếu mở trực tiếp từ /ui/)"
             autocomplete="off"
           />
-          <button type="button" id="btn-save-api" class="btn-primary">Lưu &amp; Kiểm tra</button>
+          <button type="button" id="btn-save-api" class="btn-primary">Lưu</button>
         </div>
-
         <div id="api-health-detail" class="api-health-detail"></div>
       </div>
     </div>
@@ -111,431 +122,325 @@
 
   <!-- Main Content -->
   <main id="main-content" class="container main-wrap">
-    <!-- Primary Navigation Tabs -->
-    <nav class="mode-tabs" role="tablist" aria-label="Chức năng chính của ScamCure">
-      <button
-        type="button"
-        id="tab-btn-checker"
-        class="mode-tab active"
-        role="tab"
-        aria-selected="true"
-        aria-controls="tab-panel-checker"
-      >
-        Kiểm tra dấu hiệu ảnh AI
-      </button>
-      <button
-        type="button"
-        id="tab-btn-recovery"
-        class="mode-tab"
-        role="tab"
-        aria-selected="false"
-        aria-controls="tab-panel-recovery"
-      >
-        Việc cần làm sau khi bị lừa
-      </button>
-    </nav>
-
-    <!-- TAB 1: AI Image Checker -->
+    <!-- TAB 1: Minimal AI Image Checker -->
     <div id="tab-panel-checker" role="tabpanel" aria-labelledby="tab-btn-checker">
-    <!-- Hero Intro -->
-    <section id="hero-section" class="hero">
-      <h1 class="hero-title">Kiểm tra dấu hiệu ảnh AI chỉ trong 1 bước</h1>
-      <p class="hero-subtitle">
-        Chọn hoặc dán bức ảnh bạn đang nghi ngờ để xem tín hiệu phân tích từ mô hình.
-        Ảnh chỉ được xử lý tạm thời trên bộ nhớ RAM và <strong>không lưu lại trên máy chủ</strong>.
-      </p>
-    </section>
+      <!-- Empty Upload State (Ultra-clean centered single focus) -->
+      <section id="upload-section" class="upload-stage" aria-label="Tải ảnh cần kiểm tra">
+        <h1 class="stage-title">Kiểm tra dấu hiệu ảnh AI</h1>
 
-    <!-- Upload Empty State -->
-    <section id="upload-section" class="card upload-card" aria-label="Tải ảnh lên để kiểm tra">
-      <div
-        id="drop-zone"
-        class="drop-zone"
-        tabindex="0"
-        role="button"
-        aria-label="Chọn ảnh từ máy hoặc kéo thả ảnh vào đây"
-      >
-        <input
-          type="file"
-          id="file-input"
-          class="sr-only"
-          accept="image/png,image/jpeg,image/webp,image/bmp"
-        />
+        <div
+          id="drop-zone"
+          class="card drop-zone"
+          tabindex="0"
+          role="button"
+          aria-label="Chọn ảnh từ máy, kéo thả hoặc dán Ctrl+V"
+        >
+          <input
+            type="file"
+            id="file-input"
+            class="sr-only"
+            accept="image/png,image/jpeg,image/webp,image/bmp"
+          />
 
-        <div class="drop-icon" aria-hidden="true">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M4 16.5V17.5C4 18.88 5.12 20 6.5 20H17.5C18.88 20 20 18.88 20 17.5V16.5"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            />
-            <path
-              d="M12 4V15M12 4L7.8 8.2M12 4L16.2 8.2"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </div>
+          <div class="drop-icon" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M4 16.5V17.5C4 18.88 5.12 20 6.5 20H17.5C18.88 20 20 18.88 20 17.5V16.5"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <path
+                d="M12 4V15M12 4L7.8 8.2M12 4L16.2 8.2"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
 
-        <h2 class="drop-title">Tải ảnh cần kiểm tra lên đây</h2>
-        <p class="drop-desc">
-          Bấm nút bên dưới để chọn ảnh trong máy, kéo thả ảnh vào khung này, hoặc dán nhanh bằng phím
-          <kbd>Ctrl</kbd> + <kbd>V</kbd>.
-        </p>
-
-        <div class="drop-actions">
           <button type="button" id="btn-pick-file" class="btn-primary btn-lg">
-            Chọn ảnh từ máy
+            Chọn ảnh để kiểm tra
           </button>
-        </div>
 
-        <p class="drop-meta">
-          Hỗ trợ ảnh tĩnh JPG, PNG, WEBP · Tối đa 4 MB · Không lưu trữ ảnh
-        </p>
-      </div>
-
-      <!-- 3 Calm Steps -->
-      <div class="steps-grid" aria-label="Quy trình sử dụng gồm 3 bước">
-        <div class="step-item">
-          <span class="step-num">1</span>
-          <div>
-            <h3>Chọn hoặc dán ảnh</h3>
-            <p>Dùng ảnh gốc nếu có; ảnh chụp màn hình hoặc gửi qua mạng xã hội có thể bị nén giảm tín hiệu.</p>
-          </div>
-        </div>
-        <div class="step-item">
-          <span class="step-num">2</span>
-          <div>
-            <h3>Xem 1 trong 3 mức tín hiệu</h3>
-            <p>Hệ thống đối chiếu song song các mô hình (UFD, NPR và CLIP_LP nếu kích hoạt) kèm vùng <em>Chưa đủ cơ sở kết luận</em>.</p>
-          </div>
-        </div>
-        <div class="step-item">
-          <span class="step-num">3</span>
-          <div>
-            <h3>Xác minh bình tĩnh</h3>
-            <p>Luôn kiểm chứng thêm qua người thân hoặc kênh liên lạc cũ trước khi tin tưởng hay chuyển tiền.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Active Inspection Workspace (Split on Desktop, 1-Col on Mobile) -->
-    <section id="workspace-section" class="workspace hidden" aria-label="Kết quả kiểm tra ảnh">
-      <!-- Left Column: Image Preview & Quick JPEG 50% Test -->
-      <div class="workspace-left">
-        <div class="card preview-card">
-          <div class="preview-header">
-            <h2 class="section-heading">Ảnh đang kiểm tra</h2>
-            <button type="button" id="btn-change-image" class="btn-secondary btn-sm">
-              Chọn ảnh khác
-            </button>
-          </div>
-
-          <div class="preview-stage">
-            <img id="preview-img" src="" alt="Ảnh người dùng tải lên để kiểm tra" />
-          </div>
-
-          <div class="preview-meta-row">
-            <span id="preview-filename" class="meta-chip">Chưa có tên tệp</span>
-            <span id="preview-dimensions" class="meta-chip">—</span>
-            <span id="preview-variant-badge" class="meta-chip meta-chip-amber hidden">
-              Mô phỏng nén JPEG 50%
-            </span>
-          </div>
-
-          <p id="preview-resize-note" class="inline-note hidden"></p>
-
-          <div class="preview-actions">
-            <button type="button" id="btn-reanalyze" class="btn-primary btn-full">
-              Kiểm tra lại ảnh này
-            </button>
-            <button
-              type="button"
-              id="btn-test-jpeg50"
-              class="btn-secondary btn-full"
-              title="Nén thử ảnh về JPEG 50% ngay trên trình duyệt để kiểm tra độ bền khi gửi qua mạng xã hội"
-            >
-              Thử nén JPEG 50% (mô phỏng gửi qua MXH)
-            </button>
-            <button
-              type="button"
-              id="btn-restore-original"
-              class="btn-ghost btn-full hidden"
-            >
-              Quay lại kiểm tra ảnh gốc ban đầu
-            </button>
-          </div>
-
-          <p class="preview-hint">
-            Mẹo: Kéo thả ảnh mới hoặc bấm <kbd>Ctrl</kbd> + <kbd>V</kbd> ở bất kỳ đâu để đổi ảnh ngay.
+          <p class="drop-sub">
+            Hoặc kéo thả ảnh · Dán <kbd>Ctrl</kbd> + <kbd>V</kbd>
           </p>
-        </div>
-      </div>
 
-      <!-- Right Column: Result + Guidance + Collapsible Tech Details -->
-      <div class="workspace-right">
-        <!-- Loading State -->
-        <div id="state-loading" class="card state-card hidden" role="status" aria-live="polite">
-          <div class="spinner" aria-hidden="true"></div>
-          <h2 class="state-title">Đang phân tích tín hiệu ảnh...</h2>
-          <p class="state-desc">
-            Hệ thống đang chạy đối chiếu trên bộ nhớ tạm (không lưu ảnh). Vui lòng chờ trong giây lát.
-          </p>
+          <span class="privacy-tag">Không lưu ảnh trên máy chủ</span>
         </div>
 
-        <!-- Error State -->
-        <div id="state-error" class="card state-card state-error-card hidden" role="alert">
-          <div class="verdict-icon-wrap tone-alert" aria-hidden="true">!</div>
-          <h2 class="state-title">Chưa thể kết nối hoặc phân tích ảnh</h2>
-          <p id="error-message" class="state-desc"></p>
-          <div class="error-actions">
-            <button type="button" id="btn-retry-analyze" class="btn-primary">Thử lại</button>
-            <button type="button" id="btn-open-settings-from-error" class="btn-secondary">
-              Kiểm tra địa chỉ máy chủ
-            </button>
-          </div>
-        </div>
-
-        <!-- Result Container -->
-        <div id="state-result" class="result-stack hidden" aria-live="polite">
-          <!-- Primary Verdict Card -->
-          <article id="verdict-card" class="card verdict-card tone-neutral">
-            <div class="verdict-top">
-              <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true">
-                i
-              </div>
-              <div class="verdict-heading-group">
-                <span class="eyebrow">KẾT QUẢ KIỂM TRA SƠ BỘ</span>
-                <h2 id="verdict-title" class="verdict-title">—</h2>
-                <p id="verdict-consensus-sub" class="verdict-consensus-sub"></p>
-              </div>
+        <!-- Optional Click-to-Reveal Info Pills (Closed by default) -->
+        <div class="helper-pills">
+          <details class="pill-disclosure">
+            <summary>Cách dùng nhanh</summary>
+            <div class="pill-popover card">
+              <ol class="compact-list">
+                <li><strong>Tải ảnh gốc</strong> (ảnh chụp màn hình/qua MXH có thể giảm tín hiệu).</li>
+                <li><strong>Xem 1 trong 3 mức tín hiệu</strong> từ các mô hình độc lập.</li>
+                <li><strong>Kiểm chứng bình tĩnh</strong> qua người thân trước khi tin hay chuyển tiền.</li>
+              </ol>
             </div>
+          </details>
 
-            <div id="verdict-model-pills" class="verdict-pills"></div>
-
-            <p id="verdict-plain-explanation" class="verdict-explanation"></p>
-
-            <!-- Mandatory Scientific Guardrail Box -->
-            <div class="guardrail-box">
-              <strong>Lưu ý bắt buộc khi đọc kết quả:</strong>
-              <ul>
-                <li>
-                  Nhãn <strong>“Chưa phát hiện dấu hiệu AI theo mô hình này”</strong>
-                  <u>không xác nhận</u> đây là ảnh thật hay giao dịch an toàn.
-                </li>
-                <li>
-                  Nhãn <strong>“Có dấu hiệu ảnh AI”</strong>
-                  <u>không tự kết luận</u> người gửi hay giao dịch là lừa đảo.
-                </li>
-                <li>
-                  Con số đầu ra là <strong>Điểm nghi ngờ</strong>, không phải xác suất phần trăm (%).
-                </li>
-              </ul>
-            </div>
-
-            <div class="verdict-footer-actions">
-              <button type="button" id="btn-speak-result" class="btn-primary btn-speak" aria-pressed="false">
-                <span aria-hidden="true">🔊</span>
-                <span id="speak-btn-label">Nghe đọc kết quả</span>
-              </button>
-              <button type="button" id="btn-copy-summary" class="btn-secondary">
-                Sao chép tóm tắt gửi người thân
-              </button>
-            </div>
-            <p id="action-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
-          </article>
-
-          <!-- Calm Practical Action Card -->
-          <article class="card guidance-card">
-            <h3 class="section-heading">Gợi ý kiểm chứng bình tĩnh</h3>
-            <ul id="guidance-list" class="guidance-list"></ul>
-            <div class="guidance-jump">
-              <button type="button" id="btn-jump-recovery" class="btn-ghost btn-sm">
-                Đã lỡ chuyển tiền hoặc lộ thông tin? Xem việc cần làm ngay →
-              </button>
-            </div>
-          </article>
-
-          <!-- Collapsible Technical Details (For Mentor / Judges) -->
-          <details id="tech-details" class="card tech-card">
-            <summary class="tech-summary">
-              <span id="tech-summary-label">Xem chi tiết kỹ thuật (UFD / NPR / Ngưỡng khóa &amp; Độ trễ)</span>
-              <span class="summary-chevron" aria-hidden="true">▾</span>
-            </summary>
-
-            <div class="tech-body">
-              <p class="tech-intro">
-                Kết quả đối chiếu từng mô hình theo cặp ngưỡng đã khóa trên tập kiểm định
-                (<code>configs/thresholds.json</code>). Thang hiển thị vị trí <strong>Điểm nghi ngờ</strong>
-                so với ngưỡng <code>[low, high]</code>, <strong>không phải xác suất đã hiệu chỉnh</strong>.
+          <details class="pill-disclosure">
+            <summary>Tiện ích khoanh vùng trên web</summary>
+            <div class="pill-popover card">
+              <p class="compact-p">
+                <strong>ScamCure Chrome Extension:</strong> Bấm biểu tượng tiện ích ngay trên Facebook, Zalo Web hoặc trang báo →
+                khoanh chọn vùng ảnh → gửi vùng cắt phân tích trực tiếp trên RAM mà không cần tải ảnh về máy.
               </p>
-
-              <div id="models-grid" class="models-grid"></div>
-
-              <div id="latency-bar" class="latency-bar"></div>
-
-              <div class="scope-box">
-                <strong>Phạm vi đánh giá &amp; giới hạn khoa học:</strong>
-                <p>
-                  Hai mô hình nền (<code>UFD</code> và <code>NPR</code>) được đánh giá hệ thống trên ảnh tĩnh
-                  tập GenImage với ngưỡng khóa theo mục tiêu kiểm soát cảnh báo nhầm trên tập validation
-                  (không bảo đảm mọi điều kiện test đều giữ cùng mức). Nếu <code>CLIP_LP</code> được kích hoạt,
-                  đây là mô hình thử nghiệm đa nguồn tách bạch với 2 mô hình nền. Ảnh qua nén mạnh, chụp màn hình
-                  (screenshot/crop) hoặc từ công cụ sinh ảnh đời mới chưa kiểm chứng đầy đủ vẫn có thể bị bỏ sót
-                  hoặc rơi vào vùng <em>Chưa đủ cơ sở kết luận</em>.
-                </p>
-              </div>
             </div>
           </details>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Session History Strip (RAM-only, cleared on tab close) -->
-    <section id="history-section" class="card history-card hidden" aria-label="Lịch sử ảnh đã kiểm tra trong phiên này">
-      <div class="history-head">
-        <div>
-          <h2 class="section-heading">Ảnh đã kiểm tra trong phiên này</h2>
-          <p class="muted-sm">
-            Chỉ giữ tạm trên bộ nhớ trình duyệt để bạn bấm xem lại nhanh — tự xóa khi đóng trang.
-          </p>
-        </div>
-        <button type="button" id="btn-clear-history" class="btn-ghost btn-sm">
-          Xóa lịch sử phiên
-        </button>
-      </div>
-      <div id="history-list" class="history-list"></div>
-    </section>
+      <!-- Active Inspection Workspace -->
+      <section id="workspace-section" class="workspace hidden" aria-label="Kết quả kiểm tra">
+        <!-- Left: Clean Image Card -->
+        <div class="workspace-left">
+          <div class="card preview-card">
+            <div class="preview-stage">
+              <img id="preview-img" src="" alt="Ảnh đang kiểm tra" />
+            </div>
 
-    <!-- Chrome Extension Ecosystem Banner -->
-    <section class="card extension-card" aria-label="Tiện ích mở rộng trình duyệt ScamCure">
-      <div class="extension-badge">HỆ SINH THÁI SCAMCURE · PROTOTYPE</div>
-      <div class="extension-body">
-        <div class="extension-text">
-          <h2 class="extension-title">Kiểm tra ảnh ngay trên trang web với ScamCure Chrome Extension</h2>
-          <p class="extension-desc">
-            Khi đọc tin tức hoặc xem ảnh trên Facebook, Zalo Web hay Google Images, bạn không cần tải ảnh về máy:
-            bấm biểu tượng tiện ích, khoanh chọn đúng vùng ảnh cần kiểm tra, xem trước vùng cắt rồi gửi phân tích
-            ngay trên RAM (không chụp hay gửi toàn bộ trang web).
-          </p>
+            <div class="preview-meta-row">
+              <span id="preview-filename" class="meta-chip">—</span>
+              <span id="preview-dimensions" class="meta-chip">—</span>
+              <span id="preview-variant-badge" class="meta-chip meta-chip-amber hidden">
+                Nén JPEG 50%
+              </span>
+            </div>
+
+            <p id="preview-resize-note" class="inline-note hidden"></p>
+
+            <div class="preview-actions">
+              <button type="button" id="btn-change-image" class="btn-primary btn-full">
+                Chọn ảnh khác
+              </button>
+
+              <div class="preview-sub-actions">
+                <button type="button" id="btn-reanalyze" class="btn-secondary btn-sm">
+                  Phân tích lại
+                </button>
+                <button
+                  type="button"
+                  id="btn-test-jpeg50"
+                  class="btn-secondary btn-sm"
+                  title="Mô phỏng ảnh bị nén khi gửi qua mạng xã hội"
+                >
+                  Thử nén JPEG 50%
+                </button>
+                <button
+                  type="button"
+                  id="btn-restore-original"
+                  class="btn-secondary btn-sm hidden"
+                >
+                  Về ảnh gốc
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="extension-steps">
-          <div class="ext-step"><strong>1. Bấm tiện ích</strong><span>Mở chế độ khoanh vùng</span></div>
-          <div class="ext-step"><strong>2. Khoanh đúng ảnh</strong><span>Xem trước kích thước vùng cắt</span></div>
-          <div class="ext-step"><strong>3. Nhận 3 mức tín hiệu</strong><span>Gọi chung API không lưu ảnh</span></div>
+
+        <!-- Right: Clean Verdict + Progressive Disclosure Accordions -->
+        <div class="workspace-right">
+          <!-- Loading -->
+          <div id="state-loading" class="card state-card hidden" role="status" aria-live="polite">
+            <div class="spinner" aria-hidden="true"></div>
+            <h2 class="state-title">Đang kiểm tra ảnh...</h2>
+          </div>
+
+          <!-- Error -->
+          <div id="state-error" class="card state-card hidden" role="alert">
+            <div class="verdict-icon-wrap tone-alert" aria-hidden="true">!</div>
+            <h2 class="state-title">Chưa kết nối được máy chủ</h2>
+            <p id="error-message" class="state-desc"></p>
+            <div class="error-actions">
+              <button type="button" id="btn-retry-analyze" class="btn-primary">Thử lại</button>
+              <button type="button" id="btn-open-settings-from-error" class="btn-secondary">
+                Cài đặt máy chủ
+              </button>
+            </div>
+          </div>
+
+          <!-- Result Stack -->
+          <div id="state-result" class="result-stack hidden" aria-live="polite">
+            <!-- Core Verdict Card -->
+            <article id="verdict-card" class="card verdict-card tone-neutral">
+              <div class="verdict-top">
+                <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true">i</div>
+                <div class="verdict-heading-group">
+                  <span class="eyebrow">TÍN HIỆU SƠ BỘ</span>
+                  <h2 id="verdict-title" class="verdict-title">—</h2>
+                </div>
+              </div>
+
+              <div id="verdict-model-pills" class="verdict-pills"></div>
+
+              <p id="verdict-plain-explanation" class="verdict-explanation"></p>
+
+              <!-- Crisp 2-line Mandatory Guardrail (Always visible, zero bloat) -->
+              <div class="guardrail-compact">
+                <span>• Không xác nhận ảnh thật hay giao dịch an toàn; không tự kết luận lừa đảo.</span>
+                <span>• Con số kỹ thuật bên dưới là <strong>Điểm nghi ngờ</strong>, không phải xác suất (%).</span>
+              </div>
+
+              <div class="verdict-footer-actions">
+                <button type="button" id="btn-speak-result" class="btn-primary btn-speak" aria-pressed="false">
+                  <span aria-hidden="true">🔊</span>
+                  <span id="speak-btn-label">Nghe đọc</span>
+                </button>
+                <button type="button" id="btn-copy-summary" class="btn-secondary">
+                  Sao chép gửi người thân
+                </button>
+              </div>
+              <p id="action-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
+            </article>
+
+            <!-- Click-to-Reveal 1: Next Steps Guidance -->
+            <details class="card accordion-card">
+              <summary class="accordion-summary">
+                <span>Nên làm gì tiếp theo?</span>
+                <span class="summary-chevron" aria-hidden="true">▾</span>
+              </summary>
+              <div class="accordion-body">
+                <ul id="guidance-list" class="guidance-list"></ul>
+                <button type="button" id="btn-jump-recovery" class="btn-link">
+                  Đã lỡ chuyển tiền hoặc lộ thông tin? Xem cách xử lý ngay →
+                </button>
+              </div>
+            </details>
+
+            <!-- Click-to-Reveal 2: Technical Details & Thresholds -->
+            <details id="tech-details" class="card accordion-card">
+              <summary class="accordion-summary">
+                <span id="tech-summary-label">Chi tiết kỹ thuật (Điểm nghi ngờ &amp; Độ trễ)</span>
+                <span class="summary-chevron" aria-hidden="true">▾</span>
+              </summary>
+              <div class="accordion-body">
+                <div id="models-grid" class="models-grid"></div>
+                <div id="latency-bar" class="latency-bar"></div>
+                <p class="scope-footnote">
+                  Ngưỡng của <code>UFD</code> &amp; <code>NPR</code> được khóa trên tập kiểm định GenImage (không bảo đảm mọi điều kiện test đều giữ cùng tỷ lệ cảnh báo nhầm); <code>CLIP_LP</code> là nhánh thử nghiệm đa nguồn; ảnh nén mạnh, chụp màn hình hoặc từ công cụ AI mới có thể chưa nhận diện được.
+                </p>
+              </div>
+            </details>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <!-- Compact History Strip (Only appears when >= 2 images checked in session) -->
+      <section id="history-section" class="history-strip hidden" aria-label="Ảnh vừa kiểm tra">
+        <div class="history-head">
+          <span class="history-label">Ảnh vừa kiểm tra (phiên này)</span>
+          <button type="button" id="btn-clear-history" class="btn-link">Xóa</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
     </div>
 
-    <!-- TAB 2: Static Post-Scam Action Guide -->
+    <!-- TAB 2: Click-to-Reveal Post-Scam Action Guide -->
     <section
       id="tab-panel-recovery"
-      class="recovery-panel hidden"
+      class="recovery-stage hidden"
       role="tabpanel"
       aria-labelledby="tab-btn-recovery"
     >
-      <div class="hero">
-        <h1 class="hero-title">Hướng dẫn xử lý ngay sau khi bị lừa</h1>
-        <p class="hero-subtitle">
-          Hãy giữ bình tĩnh, chọn đúng tình huống bạn đang gặp dưới đây và thực hiện lần lượt từng bước.
-          Nếu đang bối rối, hãy gọi người thân tin cậy đến bên cạnh hỗ trợ trực tiếp.
-        </p>
+      <h1 class="stage-title">Bạn đang gặp tình huống nào?</h1>
+      <p class="stage-sub">Bấm vào đúng mục bên dưới để xem ngay 4 việc cần làm.</p>
+
+      <div class="recovery-accordion-stack">
+        <!-- 1. Mất tiền -->
+        <details class="card recovery-item">
+          <summary class="recovery-summary">
+            <span class="recovery-badge">1</span>
+            <span class="recovery-heading">Mất tiền</span>
+            <span class="summary-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="recovery-content">
+            <ol class="recovery-steps">
+              <li>Ngừng chuyển tiền</li>
+              <li>
+                Gọi số tổng đài sau thẻ, nói:
+                <span class="quote-callout">“Tôi bị lừa, xin khóa tạm tài khoản nhận tiền”</span>
+              </li>
+              <li>Chụp lại biên lai, tin nhắn</li>
+              <li>Báo công an xã, phường</li>
+            </ol>
+            <button
+              type="button"
+              class="btn-secondary btn-sm btn-speak-guide"
+              data-guide-speech="Tình huống Mất tiền. Bước 1: Ngừng chuyển tiền. Bước 2: Gọi số tổng đài sau thẻ, nói: Tôi bị lừa, xin khóa tạm tài khoản nhận tiền. Bước 3: Chụp lại biên lai, tin nhắn. Bước 4: Báo công an xã, phường."
+            >
+              🔊 Nghe đọc
+            </button>
+          </div>
+        </details>
+
+        <!-- 2. Mất tài khoản -->
+        <details class="card recovery-item">
+          <summary class="recovery-summary">
+            <span class="recovery-badge">2</span>
+            <span class="recovery-heading">Mất tài khoản</span>
+            <span class="summary-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="recovery-content">
+            <ol class="recovery-steps">
+              <li>Lấy lại tài khoản, đổi mật khẩu</li>
+              <li>Nhờ người thân tin cậy đến tận nơi giúp khóa người lạ ra</li>
+              <li>Báo người thân đừng chuyển tiền</li>
+              <li>Chụp bằng chứng, báo công an</li>
+            </ol>
+            <button
+              type="button"
+              class="btn-secondary btn-sm btn-speak-guide"
+              data-guide-speech="Tình huống Mất tài khoản. Bước 1: Lấy lại tài khoản, đổi mật khẩu. Bước 2: Nhờ người thân tin cậy đến tận nơi giúp khóa người lạ ra. Bước 3: Báo người thân đừng chuyển tiền. Bước 4: Chụp bằng chứng, báo công an."
+            >
+              🔊 Nghe đọc
+            </button>
+          </div>
+        </details>
+
+        <!-- 3. Lộ thông tin cá nhân -->
+        <details class="card recovery-item">
+          <summary class="recovery-summary">
+            <span class="recovery-badge">3</span>
+            <span class="recovery-heading">Lộ thông tin cá nhân</span>
+            <span class="summary-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="recovery-content">
+            <ol class="recovery-steps">
+              <li>Ngừng gửi thêm thông tin</li>
+              <li>
+                Gọi số tổng đài sau thẻ, nói:
+                <span class="quote-callout">“Tôi bị lộ thông tin, xin khóa thẻ và tài khoản”</span>
+              </li>
+              <li>Dặn người thân xác minh cuộc gọi lạ</li>
+              <li>Chụp bằng chứng, báo công an</li>
+            </ol>
+            <button
+              type="button"
+              class="btn-secondary btn-sm btn-speak-guide"
+              data-guide-speech="Tình huống Lộ thông tin cá nhân. Bước 1: Ngừng gửi thêm thông tin. Bước 2: Gọi số tổng đài sau thẻ, nói: Tôi bị lộ thông tin, xin khóa thẻ và tài khoản. Bước 3: Dặn người thân xác minh cuộc gọi lạ. Bước 4: Chụp bằng chứng, báo công an."
+            >
+              🔊 Nghe đọc
+            </button>
+          </div>
+        </details>
       </div>
 
-      <div class="recovery-grid">
-        <!-- Scenario 1: Mất tiền -->
-        <article class="card recovery-card">
-          <div class="recovery-card-head">
-            <span class="recovery-num" aria-hidden="true">01</span>
-            <h2 class="recovery-title">Mất tiền</h2>
-          </div>
-          <ol class="recovery-steps">
-            <li><strong>Ngừng chuyển tiền</strong></li>
-            <li>
-              Gọi <strong>số tổng đài sau thẻ</strong>, nói:
-              <span class="quote-callout">“Tôi bị lừa, xin khóa tạm tài khoản nhận tiền”</span>
-            </li>
-            <li><strong>Chụp lại biên lai, tin nhắn</strong></li>
-            <li><strong>Báo công an xã, phường</strong></li>
-          </ol>
-          <button
-            type="button"
-            class="btn-secondary btn-sm btn-speak-guide"
-            data-guide-speech="Tình huống Mất tiền. Bước 1: Ngừng chuyển tiền. Bước 2: Gọi số tổng đài sau thẻ, nói: Tôi bị lừa, xin khóa tạm tài khoản nhận tiền. Bước 3: Chụp lại biên lai, tin nhắn. Bước 4: Báo công an xã, phường."
-          >
-            🔊 Nghe đọc 4 bước này
-          </button>
-        </article>
-
-        <!-- Scenario 2: Mất tài khoản -->
-        <article class="card recovery-card">
-          <div class="recovery-card-head">
-            <span class="recovery-num" aria-hidden="true">02</span>
-            <h2 class="recovery-title">Mất tài khoản</h2>
-          </div>
-          <ol class="recovery-steps">
-            <li><strong>Lấy lại tài khoản, đổi mật khẩu</strong></li>
-            <li><strong>Nhờ người thân tin cậy đến tận nơi</strong> giúp khóa người lạ ra</li>
-            <li><strong>Báo người thân đừng chuyển tiền</strong></li>
-            <li><strong>Chụp bằng chứng, báo công an</strong></li>
-          </ol>
-          <button
-            type="button"
-            class="btn-secondary btn-sm btn-speak-guide"
-            data-guide-speech="Tình huống Mất tài khoản. Bước 1: Lấy lại tài khoản, đổi mật khẩu. Bước 2: Nhờ người thân tin cậy đến tận nơi giúp khóa người lạ ra. Bước 3: Báo người thân đừng chuyển tiền. Bước 4: Chụp bằng chứng, báo công an."
-          >
-            🔊 Nghe đọc 4 bước này
-          </button>
-        </article>
-
-        <!-- Scenario 3: Lộ thông tin cá nhân -->
-        <article class="card recovery-card">
-          <div class="recovery-card-head">
-            <span class="recovery-num" aria-hidden="true">03</span>
-            <h2 class="recovery-title">Lộ thông tin cá nhân</h2>
-          </div>
-          <ol class="recovery-steps">
-            <li><strong>Ngừng gửi thêm thông tin</strong></li>
-            <li>
-              Gọi <strong>số tổng đài sau thẻ</strong>, nói:
-              <span class="quote-callout">“Tôi bị lộ thông tin, xin khóa thẻ và tài khoản”</span>
-            </li>
-            <li><strong>Dặn người thân xác minh cuộc gọi lạ</strong></li>
-            <li><strong>Chụp bằng chứng, báo công an</strong></li>
-          </ol>
-          <button
-            type="button"
-            class="btn-secondary btn-sm btn-speak-guide"
-            data-guide-speech="Tình huống Lộ thông tin cá nhân. Bước 1: Ngừng gửi thêm thông tin. Bước 2: Gọi số tổng đài sau thẻ, nói: Tôi bị lộ thông tin, xin khóa thẻ và tài khoản. Bước 3: Dặn người thân xác minh cuộc gọi lạ. Bước 4: Chụp bằng chứng, báo công an."
-          >
-            🔊 Nghe đọc 4 bước này
-          </button>
-        </article>
-      </div>
-
-      <div class="card anti-rescam-card">
-        <strong>Lưu ý quan trọng để tránh bị lừa lần 2:</strong>
-        <p>
-          Chỉ gọi đúng <strong>số tổng đài in ở mặt sau thẻ ngân hàng</strong> và trình báo trực tiếp tại
-          <strong>Công an xã, phường</strong> nơi cư trú (việc khóa thẻ/tra soát giao dịch thực hiện theo quy trình của từng ngân hàng và cơ quan chức năng).
-          Tuyệt đối <u>không tin</u> các tài khoản hay quảng cáo trên mạng hứa hẹn <em>“dịch vụ lấy lại tiền bị lừa”</em> hoặc yêu cầu đóng phí trước.
-        </p>
-      </div>
+      <p class="recovery-footnote">
+        Lưu ý: Chỉ gọi đúng số in mặt sau thẻ &amp; báo Công an xã, phường; không tin quảng cáo “dịch vụ lấy lại tiền bị lừa” trên mạng.
+      </p>
     </section>
   </main>
 
-  <!-- Footer -->
+  <!-- Minimal 1-Line Footer -->
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <p>
-        <strong>ScamCure</strong> — Giao diện hỗ trợ kiểm tra dấu hiệu ảnh AI tĩnh (Prototype nghiên cứu).
-        Không lưu trữ ảnh người dùng. Kết quả chỉ mang tính tham khảo kỹ thuật, không thay thế việc xác minh danh tính trực tiếp.
-      </p>
+    <div class="container">
+      <p>ScamCure Prototype · Xử lý tạm trên RAM, không lưu ảnh · Kết quả chỉ mang tính tham khảo kỹ thuật.</p>
     </div>
   </footer>
 

@@ -1,4 +1,4 @@
-/* ScamCure Static Web UI — Connects to /api/ext/health and /api/ext/analyze (Zero Disk Persistence) */
+/* ScamCure Minimalist Web UI — Progressive Disclosure & Zero Disk Persistence */
 (() => {
   "use strict";
 
@@ -6,19 +6,18 @@
   const LABEL_UNCERTAIN = "Chưa đủ cơ sở kết luận";
   const LABEL_NO_AI_SIGNAL = "Chưa phát hiện dấu hiệu AI theo mô hình này";
 
-  const MAX_PAYLOAD_BYTES = 3.8 * 1024 * 1024; // Safety margin under server's 4 MB cap
+  const MAX_PAYLOAD_BYTES = 3.8 * 1024 * 1024;
   const MAX_SIDE_PX = 1920;
   const MAX_HISTORY_ITEMS = 6;
   const STORAGE_API_KEY = "scamcure_web_api_base";
   const STORAGE_FONT_KEY = "scamcure_web_large_text";
 
   const MODEL_META = {
-    UFD: { title: "UFD (CLIP:ViT-L/14)", role: "Mô hình nền (GenImage)", experimental: false },
-    NPR: { title: "NPR (Pixel 2×2)", role: "Mô hình nền (GenImage)", experimental: false },
+    UFD: { title: "UFD (CLIP:ViT-L/14)", role: "Mô hình nền", experimental: false },
+    NPR: { title: "NPR (Pixel 2×2)", role: "Mô hình nền", experimental: false },
     CLIP_LP: { title: "CLIP_LP", role: "Thử nghiệm đa nguồn", experimental: true },
   };
 
-  // DOM References
   const els = {
     btnApiStatus: document.getElementById("btn-api-status"),
     apiStatusText: document.getElementById("api-status-text"),
@@ -30,7 +29,12 @@
     btnFontToggle: document.getElementById("btn-font-toggle"),
     linkGradioBackup: document.getElementById("link-gradio-backup"),
 
-    heroSection: document.getElementById("hero-section"),
+    tabBtnChecker: document.getElementById("tab-btn-checker"),
+    tabBtnRecovery: document.getElementById("tab-btn-recovery"),
+    tabPanelChecker: document.getElementById("tab-panel-checker"),
+    tabPanelRecovery: document.getElementById("tab-panel-recovery"),
+    btnJumpRecovery: document.getElementById("btn-jump-recovery"),
+
     uploadSection: document.getElementById("upload-section"),
     workspaceSection: document.getElementById("workspace-section"),
 
@@ -58,7 +62,6 @@
     verdictCard: document.getElementById("verdict-card"),
     verdictIcon: document.getElementById("verdict-icon"),
     verdictTitle: document.getElementById("verdict-title"),
-    verdictConsensusSub: document.getElementById("verdict-consensus-sub"),
     verdictModelPills: document.getElementById("verdict-model-pills"),
     verdictPlainExplanation: document.getElementById("verdict-plain-explanation"),
     btnSpeakResult: document.getElementById("btn-speak-result"),
@@ -74,12 +77,6 @@
     historySection: document.getElementById("history-section"),
     historyList: document.getElementById("history-list"),
     btnClearHistory: document.getElementById("btn-clear-history"),
-
-    tabBtnChecker: document.getElementById("tab-btn-checker"),
-    tabBtnRecovery: document.getElementById("tab-btn-recovery"),
-    tabPanelChecker: document.getElementById("tab-panel-checker"),
-    tabPanelRecovery: document.getElementById("tab-panel-recovery"),
-    btnJumpRecovery: document.getElementById("btn-jump-recovery"),
   };
 
   let originalImagePayload = null;
@@ -88,29 +85,61 @@
   let lastSpeechText = "";
   let isAnalyzing = false;
   let isSpeaking = false;
-
-  // RAM-only session history (never written to localStorage/cookies)
-  let sessionHistory = [];
-  let activeHistoryId = null;
   let activeGuideBtn = null;
 
-  // --- Speech Synthesis (Vietnamese TTS for Older Adults) ---
+  let sessionHistory = [];
+  let activeHistoryId = null;
+
+  // --- Vietnamese Speech Synthesis ---
   function stopSpeaking() {
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     isSpeaking = false;
     els.btnSpeakResult.setAttribute("aria-pressed", "false");
-    els.speakBtnLabel.textContent = "Nghe đọc kết quả";
+    els.speakBtnLabel.textContent = "Nghe đọc";
     if (activeGuideBtn) {
-      activeGuideBtn.textContent = "🔊 Nghe đọc 4 bước này";
+      activeGuideBtn.textContent = "🔊 Nghe đọc";
       activeGuideBtn = null;
     }
   }
 
+  function pickViVoice() {
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("vi")) || null;
+  }
+
+  function speakCurrentResult() {
+    if (!("speechSynthesis" in window)) {
+      els.actionFeedback.textContent = "Trình duyệt chưa hỗ trợ đọc giọng nói.";
+      return;
+    }
+    if (isSpeaking && !activeGuideBtn) {
+      stopSpeaking();
+      return;
+    }
+    if (!lastSpeechText) return;
+
+    stopSpeaking();
+    const utter = new SpeechSynthesisUtterance(lastSpeechText);
+    utter.lang = "vi-VN";
+    utter.rate = 0.94;
+    const vi = pickViVoice();
+    if (vi) utter.voice = vi;
+
+    utter.onstart = () => {
+      isSpeaking = true;
+      els.btnSpeakResult.setAttribute("aria-pressed", "true");
+      els.speakBtnLabel.textContent = "Dừng đọc";
+    };
+    utter.onend = () => stopSpeaking();
+    utter.onerror = () => stopSpeaking();
+    window.speechSynthesis.speak(utter);
+  }
+
   function speakArbitraryText(text, guideBtn) {
     if (!("speechSynthesis" in window)) {
-      alert("Trình duyệt hiện tại chưa hỗ trợ tính năng đọc giọng nói.");
+      alert("Trình duyệt chưa hỗ trợ đọc giọng nói.");
       return;
     }
     if (isSpeaking && activeGuideBtn === guideBtn) {
@@ -121,9 +150,8 @@
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "vi-VN";
     utter.rate = 0.94;
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const viVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("vi"));
-    if (viVoice) utter.voice = viVoice;
+    const vi = pickViVoice();
+    if (vi) utter.voice = vi;
 
     utter.onstart = () => {
       isSpeaking = true;
@@ -147,44 +175,7 @@
     els.tabPanelRecovery.classList.toggle("hidden", isChecker);
   }
 
-  function speakCurrentResult() {
-    if (!("speechSynthesis" in window)) {
-      els.actionFeedback.textContent = "Trình duyệt hiện tại chưa hỗ trợ tính năng đọc giọng nói.";
-      return;
-    }
-    if (isSpeaking) {
-      stopSpeaking();
-      return;
-    }
-    if (!lastSpeechText) return;
-
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(lastSpeechText);
-    utter.lang = "vi-VN";
-    utter.rate = 0.94; // Slightly slower, calm cadence for older adults
-
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const viVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("vi"));
-    if (viVoice) {
-      utter.voice = viVoice;
-    }
-
-    utter.onstart = () => {
-      isSpeaking = true;
-      els.btnSpeakResult.setAttribute("aria-pressed", "true");
-      els.speakBtnLabel.textContent = "Dừng đọc";
-      els.actionFeedback.textContent = "";
-    };
-    utter.onend = () => stopSpeaking();
-    utter.onerror = () => {
-      stopSpeaking();
-      els.actionFeedback.textContent = "Không phát được giọng đọc trên trình duyệt này.";
-    };
-
-    window.speechSynthesis.speak(utter);
-  }
-
-  // --- API Base URL Handling ---
+  // --- API Connection ---
   function normalizeBaseUrl(raw) {
     const trimmed = String(raw || "").trim().replace(/\/+$/, "");
     if (!trimmed) return "";
@@ -202,13 +193,6 @@
     return "http://127.0.0.1:7860";
   }
 
-  function updateGradioLink() {
-    const base = getApiBaseUrl();
-    if (els.linkGradioBackup) {
-      els.linkGradioBackup.href = base ? `${base}/` : "/";
-    }
-  }
-
   function setStatusPill(state, text) {
     els.btnApiStatus.classList.remove("status-checking", "status-online", "status-offline");
     els.btnApiStatus.classList.add(`status-${state}`);
@@ -217,9 +201,9 @@
 
   async function checkApiHealth() {
     const base = getApiBaseUrl();
-    setStatusPill("checking", "Đang kiểm tra máy chủ...");
-    els.apiHealthDetail.textContent = `Đang gọi ${base}/api/ext/health ...`;
-    updateGradioLink();
+    setStatusPill("checking", "Kết nối...");
+    els.apiHealthDetail.textContent = `Đang kiểm tra ${base}/api/ext/health ...`;
+    if (els.linkGradioBackup) els.linkGradioBackup.href = base ? `${base}/` : "/";
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 7000);
@@ -232,39 +216,33 @@
       clearTimeout(timer);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
-      if (!data || !data.ok) throw new Error("Phản hồi không hợp lệ từ máy chủ.");
+      if (!data || !data.ok) throw new Error("Phản hồi không hợp lệ.");
 
       const modelKeys = Object.keys(data.active_models || {});
-      const label = modelKeys.length ? `Sẵn sàng (${modelKeys.join(" + ")})` : "Máy chủ sẵn sàng";
-      setStatusPill("online", label);
-
-      const details = modelKeys
-        .map((k) => `${k} [${data.active_models[k].device}]`)
-        .join(" · ");
-      els.apiHealthDetail.textContent = `Đã kết nối: ${base} | Mô hình: ${details} | Lưu ảnh: Không.`;
+      setStatusPill("online", modelKeys.length ? `Sẵn sàng (${modelKeys.length})` : "Sẵn sàng");
+      els.apiHealthDetail.textContent = `Đã kết nối: ${base} · Mô hình: ${modelKeys.join(" + ")}`;
       return true;
     } catch (err) {
       clearTimeout(timer);
-      setStatusPill("offline", "Chưa kết nối máy chủ");
-      els.apiHealthDetail.textContent =
-        `Không kết nối được tới ${base}/api/ext/health (${err.name === "AbortError" ? "hết thời gian chờ" : err.message}). ` +
-        "Hãy bật Colab/server ScamCure và dán đúng link ở ô trên.";
+      setStatusPill("offline", "Chưa kết nối");
+      els.apiHealthDetail.textContent = `Chưa kết nối được ${base} (${
+        err.name === "AbortError" ? "quá thời gian" : err.message
+      }).`;
       return false;
     }
   }
 
-  // --- Accessibility: Large Font Toggle ---
   function applyLargeText(enabled) {
     document.documentElement.classList.toggle("large-text", enabled);
     els.btnFontToggle.setAttribute("aria-pressed", String(enabled));
     localStorage.setItem(STORAGE_FONT_KEY, enabled ? "1" : "0");
   }
 
-  // --- Image Preparation & Client-side JPEG 50% Simulation ---
+  // --- Image Preparation & JPEG 50% Simulation ---
   function loadImageElement(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.onerror = () => reject(new Error("Tệp này không phải định dạng ảnh hợp lệ."));
+      img.onerror = () => reject(new Error("Định dạng ảnh không hợp lệ."));
       img.onload = () => resolve(img);
       img.src = src;
     });
@@ -273,7 +251,7 @@
   function readFileAsDataUrl(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onerror = () => reject(new Error("Không đọc được tệp ảnh đã chọn."));
+      reader.onerror = () => reject(new Error("Không đọc được tệp ảnh."));
       reader.onload = () => resolve(reader.result);
       reader.readAsDataURL(file);
     });
@@ -287,9 +265,8 @@
 
   async function prepareImageFile(file) {
     if (!file || !file.type.startsWith("image/")) {
-      throw new Error("Vui lòng chọn một tệp hình ảnh (JPG, PNG hoặc WEBP).");
+      throw new Error("Vui lòng chọn tệp hình ảnh (JPG, PNG, WEBP).");
     }
-
     const rawDataUrl = await readFileAsDataUrl(file);
     const img = await loadImageElement(rawDataUrl);
     const origW = img.naturalWidth;
@@ -307,8 +284,7 @@
       const canvas = document.createElement("canvas");
       canvas.width = sentW;
       canvas.height = sentH;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, sentW, sentH);
+      canvas.getContext("2d").drawImage(img, 0, 0, sentW, sentH);
 
       let quality = 0.92;
       dataUrl = canvas.toDataURL("image/jpeg", quality);
@@ -323,7 +299,7 @@
 
     return {
       dataUrl,
-      filename: file.name || "anh-dan-tu-bo-nho-tam.png",
+      filename: file.name || "anh-dan.png",
       origW,
       origH,
       sentW,
@@ -339,13 +315,10 @@
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0);
+    canvas.getContext("2d").drawImage(img, 0, 0);
 
     const compressedUrl = canvas.toDataURL("image/jpeg", 0.5);
-    const approxBytes = estimateBase64Bytes(compressedUrl);
     const baseName = basePayload.filename.replace(/\.[^.]+$/, "");
-
     return {
       dataUrl: compressedUrl,
       filename: `${baseName}_jpeg50.jpg`,
@@ -353,13 +326,13 @@
       origH: img.naturalHeight,
       sentW: img.naturalWidth,
       sentH: img.naturalHeight,
-      approxBytes,
+      approxBytes: estimateBase64Bytes(compressedUrl),
       wasResized: false,
       variant: "jpeg_50",
     };
   }
 
-  // --- Tone & Plain-Language Mapping (Dynamic for 2 or 3 models) ---
+  // --- View Model (Concise, 100% compliant with scientific guardrails) ---
   function verdictToTone(verdict) {
     if (verdict === LABEL_AI_SIGNAL) return "alert";
     if (verdict === LABEL_UNCERTAIN) return "uncertain";
@@ -381,7 +354,6 @@
     const s = Math.max(0, Math.min(1, Number(score) || 0));
     const lo = Math.max(0, Math.min(1, Number(low) || 0));
     const hi = Math.max(lo + 1e-6, Math.min(1, Number(high) || 1));
-
     if (s <= lo) return lo <= 0 ? 5 : Math.max(4, (s / lo) * 33);
     if (s >= hi) return hi >= 1 ? 95 : Math.min(96, 67 + ((s - hi) / (1 - hi)) * 33);
     return 33 + ((s - lo) / (hi - lo)) * 34;
@@ -392,7 +364,6 @@
     const keys = Object.keys(models);
     const verdicts = keys.map((k) => models[k].verdict);
     const uniqueVerdicts = [...new Set(verdicts)];
-    const nModels = keys.length;
 
     if (uniqueVerdicts.length === 1) {
       const v = uniqueVerdicts[0];
@@ -401,14 +372,11 @@
           tone: "alert",
           icon: "!",
           title: LABEL_AI_SIGNAL,
-          sub: data.consensus || "",
-          explanation:
-            `Cả ${nModels} mô hình đang kích hoạt đều ghi nhận tín hiệu nghi ngờ giống ảnh tạo bằng AI. ` +
-            "Tuy nhiên, đây chỉ là tín hiệu kỹ thuật sơ bộ — bạn hãy bình tĩnh kiểm chứng thêm trước khi đưa ra quyết định.",
+          explanation: "Các mô hình ghi nhận tín hiệu nghi ngờ giống ảnh AI. Hãy bình tĩnh xác minh thêm trước khi tin tưởng.",
           guidance: [
-            "Khoan chuyển tiền, không chia sẻ mã OTP, mật khẩu hay ảnh giấy tờ tùy thân.",
-            "Nếu ảnh liên quan tới người quen hoặc cơ quan, hãy gọi lại bằng số điện thoại cũ bạn đã lưu (không gọi theo số mới trong tin nhắn).",
-            "Gửi bức ảnh cùng kết quả này cho con cháu hoặc người thân tin cậy để cùng xem xét.",
+            "Khoan chuyển tiền, không chia sẻ mã OTP hay giấy tờ cá nhân.",
+            "Gọi lại xác minh bằng số điện thoại cũ đã lưu.",
+            "Gửi ảnh và kết quả này cho người thân tin cậy cùng xem.",
           ],
         };
       }
@@ -417,14 +385,11 @@
           tone: "uncertain",
           icon: "?",
           title: LABEL_UNCERTAIN,
-          sub: data.consensus || "",
-          explanation:
-            "Tín hiệu của bức ảnh nằm trong vùng trung gian (chưa đủ rõ để xếp vào nhóm có dấu hiệu AI hay chưa phát hiện). " +
-            "Điều này thường xảy ra khi ảnh bị nén nhiều lần hoặc gửi qua mạng xã hội.",
+          explanation: "Tín hiệu nằm ở vùng trung gian (thường gặp khi ảnh bị nén hoặc gửi qua mạng xã hội).",
           guidance: [
             "Không vội tin tưởng hay bác bỏ hoàn toàn chỉ dựa vào kết quả này.",
-            "Nếu có thể, hãy xin tệp ảnh gốc (chưa chụp lại màn hình) và kiểm tra lại nguồn gốc người gửi.",
-            "Hỏi thêm người thân và xác minh trực tiếp qua cuộc gọi video hoặc gặp mặt nếu liên quan tới tiền bạc.",
+            "Thử kiểm tra trên ảnh gốc (chưa chụp lại màn hình) nếu có.",
+            "Xác minh trực tiếp qua cuộc gọi hoặc người thân nếu liên quan đến tiền bạc.",
           ],
         };
       }
@@ -432,42 +397,27 @@
         tone: "neutral",
         icon: "i",
         title: LABEL_NO_AI_SIGNAL,
-        sub: data.consensus || "",
-        explanation:
-          `Cả ${nModels} mô hình hiện tại đều chưa ghi nhận dấu hiệu ảnh AI trên bức ảnh này. ` +
-          "Xin lưu ý: điều này KHÔNG có nghĩa là ảnh chắc chắn thật hoặc giao dịch an toàn — ảnh vẫn có thể do công cụ AI đời mới tạo ra hoặc đã chỉnh sửa.",
+        explanation: "Mô hình hiện tại chưa thấy dấu hiệu AI — nhưng ảnh từ công cụ AI mới vẫn có thể bị bỏ sót.",
         guidance: [
-          "Vẫn giữ cảnh giác nếu nội dung đi kèm yêu cầu chuyển tiền gấp, vay mượn bất thường hoặc hù dọa.",
-          "Xác minh trực tiếp bằng số điện thoại quen thuộc trước khi thực hiện bất kỳ giao dịch nào.",
-          "Khi còn phân vân, hãy bấm nút sao chép tóm tắt bên trên để gửi người thân cùng kiểm tra.",
+          "Vẫn cảnh giác nếu đi kèm yêu cầu chuyển tiền gấp hoặc hù dọa.",
+          "Gọi xác minh trực tiếp qua số điện thoại quen thuộc.",
+          "Nhờ người thân kiểm tra cùng nếu bạn còn phân vân.",
         ],
       };
     }
 
-    // Disagreement across 2 or 3 models
     const clipLpAi = models.CLIP_LP && models.CLIP_LP.verdict === LABEL_AI_SIGNAL;
-    const baseNoSignal =
-      (!models.UFD || models.UFD.verdict === LABEL_NO_AI_SIGNAL) &&
-      (!models.NPR || models.NPR.verdict === LABEL_NO_AI_SIGNAL);
-
-    const extraNote =
-      clipLpAi && baseNoSignal
-        ? " Mô hình thử nghiệm đa nguồn (CLIP_LP) ghi nhận dấu hiệu AI trong khi hai mô hình nền (UFD, NPR) chưa phát hiện — tình huống này thường gặp ở ảnh từ công cụ AI đời mới."
-        : " Mỗi mô hình nhìn vào những đặc trưng khác nhau của bức ảnh (ngữ nghĩa tổng thể, điểm ảnh cục bộ hoặc dữ liệu đa nguồn), nên khi ảnh bị nén hoặc thuộc nguồn mới, kết quả có thể chưa đồng nhất.";
-
     return {
       tone: "uncertain",
       icon: "⇄",
-      title: `Các mô hình (${nModels}) cho tín hiệu khác nhau — Cần kiểm chứng thêm`,
-      sub: data.consensus || "",
-      explanation:
-        "Hệ thống ghi nhận tín hiệu chưa thống nhất giữa các mô hình." +
-        extraNote +
-        " Bạn hãy giữ tâm lý bình tĩnh và xác minh thêm qua kênh liên lạc tin cậy.",
+      title: "Các mô hình cho tín hiệu khác nhau",
+      explanation: clipLpAi
+        ? "Nhánh thử nghiệm đa nguồn (CLIP_LP) ghi nhận dấu hiệu AI trong khi mô hình nền chưa phát hiện. Hãy thận trọng xác minh thêm."
+        : "Các mô hình chưa thống nhất kết quả trên bức ảnh này. Hãy mở Chi tiết kỹ thuật nếu cần xem từng mô hình.",
       guidance: [
-        "Coi đây là tín hiệu cần thận trọng: chưa vội tin bức ảnh là thật và cũng chưa kết luận ngay là lừa đảo.",
-        "Không chuyển tiền hay cung cấp thông tin cá nhân khi chưa xác minh trực tiếp qua số điện thoại quen thuộc.",
-        "Mở mục 'Xem chi tiết kỹ thuật' bên dưới nếu bạn muốn đối chiếu Điểm nghi ngờ của từng mô hình.",
+        "Giữ thái độ thận trọng: chưa vội tin ảnh là thật và cũng chưa kết luận ngay là lừa đảo.",
+        "Không chuyển tiền hay gửi thông tin cá nhân khi chưa gọi xác minh trực tiếp.",
+        "Hỏi thêm người thân tin cậy trước khi quyết định.",
       ],
     };
   }
@@ -479,15 +429,12 @@
   }
 
   function updatePreviewPanel(payload) {
-    els.heroSection.classList.add("hero-compact");
     els.uploadSection.classList.add("hidden");
     els.workspaceSection.classList.remove("hidden");
 
     els.previewImg.src = payload.dataUrl;
     els.previewFilename.textContent = payload.filename;
-    els.previewDimensions.textContent = `${payload.origW} × ${payload.origH} px · ${formatKb(
-      payload.approxBytes
-    )}`;
+    els.previewDimensions.textContent = `${payload.origW}×${payload.origH} · ${formatKb(payload.approxBytes)}`;
 
     const isJpeg50 = payload.variant === "jpeg_50";
     els.previewVariantBadge.classList.toggle("hidden", !isJpeg50);
@@ -495,21 +442,16 @@
     els.btnTestJpeg50.classList.toggle("hidden", isJpeg50);
 
     if (payload.wasResized) {
-      els.previewResizeNote.textContent =
-        `Ảnh gốc có dung lượng/kích thước lớn nên đã được thu gọn nhẹ về ${payload.sentW} × ${payload.sentH} px trước khi gửi (dưới mức trần 4 MB).`;
-      els.previewResizeNote.classList.remove("hidden");
-    } else if (isJpeg50) {
-      els.previewResizeNote.textContent =
-        "Đang kiểm tra phiên bản mô phỏng nén JPEG 50% (tương tự ảnh bị nén khi gửi qua ứng dụng nhắn tin/MXH).";
+      els.previewResizeNote.textContent = `Đã thu gọn nhẹ về ${payload.sentW}×${payload.sentH} px (< 4 MB).`;
       els.previewResizeNote.classList.remove("hidden");
     } else {
       els.previewResizeNote.classList.add("hidden");
     }
   }
 
-  // --- Session History (RAM only) ---
+  // --- Session History (Only shown when >= 2 items to avoid visual clutter) ---
   function renderHistoryStrip() {
-    if (!sessionHistory.length) {
+    if (sessionHistory.length < 2) {
       els.historySection.classList.add("hidden");
       return;
     }
@@ -534,9 +476,7 @@
         stopSpeaking();
         activeHistoryId = item.id;
         currentImagePayload = item.payload;
-        if (item.payload.variant === "original") {
-          originalImagePayload = item.payload;
-        }
+        if (item.payload.variant === "original") originalImagePayload = item.payload;
         updatePreviewPanel(item.payload);
         renderResult(item.data, item.e2eMs, false);
         renderHistoryStrip();
@@ -546,22 +486,11 @@
   }
 
   function pushToHistory(payload, data, e2eMs, vm) {
-    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const shortLabel =
-      vm.tone === "alert"
-        ? "Có dấu hiệu AI"
-        : vm.tone === "neutral"
-        ? "Chưa thấy dấu hiệu AI"
-        : "Cần xem thêm / Chưa rõ";
+      vm.tone === "alert" ? "Có dấu hiệu AI" : vm.tone === "neutral" ? "Chưa thấy AI" : "Cần xem thêm";
 
-    sessionHistory.unshift({
-      id,
-      payload,
-      data,
-      e2eMs,
-      tone: vm.tone,
-      shortLabel,
-    });
+    sessionHistory.unshift({ id, payload, data, e2eMs, tone: vm.tone, shortLabel });
     if (sessionHistory.length > MAX_HISTORY_ITEMS) {
       sessionHistory = sessionHistory.slice(0, MAX_HISTORY_ITEMS);
     }
@@ -584,21 +513,18 @@
     els.verdictIcon.textContent = vm.icon;
 
     els.verdictTitle.textContent = vm.title;
-    els.verdictConsensusSub.textContent = vm.sub;
     els.verdictPlainExplanation.textContent = vm.explanation;
 
-    // Model quick pills right inside primary verdict card
     els.verdictModelPills.innerHTML = "";
     for (const key of modelKeys) {
       const m = models[key];
       const pill = document.createElement("span");
       pill.className = `summary-model-pill tone-${verdictToTone(m.verdict)}`;
-      const tag = key === "CLIP_LP" ? "CLIP_LP (Thử nghiệm)" : key;
+      const tag = key === "CLIP_LP" ? "CLIP_LP*" : key;
       pill.textContent = `${tag}: ${shortVerdictLabel(m.verdict)}`;
       els.verdictModelPills.appendChild(pill);
     }
 
-    // Guidance bullets
     els.guidanceList.innerHTML = "";
     for (const item of vm.guidance) {
       const li = document.createElement("li");
@@ -606,15 +532,11 @@
       els.guidanceList.appendChild(li);
     }
 
-    // Update technical summary heading dynamically
-    els.techSummaryLabel.textContent = `Xem chi tiết kỹ thuật (${modelKeys.join(" / ")} · Ngưỡng khóa & Độ trễ)`;
+    els.techSummaryLabel.textContent = `Chi tiết kỹ thuật (${modelKeys.join(" · ")})`;
 
-    // Technical per-model cards
     els.modelsGrid.innerHTML = "";
     const summaryLines = [
-      `[ScamCure — Tóm tắt kiểm tra ảnh]`,
-      `Ảnh: ${currentImagePayload ? currentImagePayload.filename : "Không rõ"}`,
-      `Kết luận sơ bộ: ${vm.title}`,
+      `[ScamCure] Kết quả sơ bộ: ${vm.title}`,
     ];
 
     for (const key of modelKeys) {
@@ -629,15 +551,11 @@
       const high = m.thresholds ? Number(m.thresholds.high) : 0.6;
       const markerPct = computeMarkerPercent(m.score, low, high);
 
-      summaryLines.push(
-        `- ${meta.title}: ${m.verdict} (Điểm nghi ngờ: ${Number(m.score).toFixed(6)})`
-      );
+      summaryLines.push(`- ${meta.title}: ${m.verdict} (Điểm nghi ngờ: ${Number(m.score).toFixed(6)})`);
 
       const box = document.createElement("div");
       box.className = `model-box${meta.experimental ? " model-box-experimental" : ""}`;
-      const trainingNoteHtml = m.training_note
-        ? `<p class="model-training-note">${m.training_note}</p>`
-        : "";
+      const noteHtml = m.training_note ? `<p class="model-training-note">${m.training_note}</p>` : "";
 
       box.innerHTML = `
         <div class="model-box-head">
@@ -656,38 +574,32 @@
           <span class="threshold-marker" style="left: ${markerPct.toFixed(1)}%"></span>
         </div>
         <div class="threshold-meta">
-          Ngưỡng khóa [low, high]: [${low.toFixed(6)}, ${high.toFixed(6)}]<br />
-          Thời gian mô hình: ${Number(m.model_latency_ms || 0).toFixed(1)} ms
+          Ngưỡng: [${low.toFixed(4)}, ${high.toFixed(4)}] · ${Number(m.model_latency_ms || 0).toFixed(1)} ms
         </div>
-        ${trainingNoteHtml}
+        ${noteHtml}
       `;
       els.modelsGrid.appendChild(box);
     }
 
     summaryLines.push(
-      `Lưu ý: Kết quả chỉ mang tính tham khảo kỹ thuật; không xác nhận ảnh thật/giao dịch an toàn và không tự kết luận lừa đảo.`
+      `Lưu ý: Không xác nhận ảnh thật hay giao dịch an toàn; không tự kết luận lừa đảo.`
     );
     lastResultSummaryText = summaryLines.join("\n");
 
     lastSpeechText = [
-      `Kết quả kiểm tra sơ bộ từ ScamCure: ${vm.title}.`,
+      `Kết quả sơ bộ: ${vm.title}.`,
       vm.explanation,
-      "Lưu ý quan trọng: Kết quả chưa phát hiện dấu hiệu AI không xác nhận đây là ảnh thật hay giao dịch an toàn, và kết quả có dấu hiệu ảnh AI không tự kết luận người gửi là lừa đảo.",
-      "Gợi ý kiểm chứng bình tĩnh:",
+      "Lưu ý: Kết quả không xác nhận ảnh thật hay giao dịch an toàn, và không tự kết luận lừa đảo.",
       ...vm.guidance,
     ].join(" ");
 
     els.actionFeedback.textContent = "";
 
-    // Latency & Privacy Bar
     const serverMs = Number(data.server_total_ms || 0).toFixed(1);
-    const imgW = data.image_size ? data.image_size.width : "—";
-    const imgH = data.image_size ? data.image_size.height : "—";
     els.latencyBar.innerHTML = `
-      <span><strong>Độ trễ toàn trình (E2E):</strong> ${Math.round(e2eMs)} ms</span>
-      <span><strong>Server xử lý:</strong> ${serverMs} ms</span>
-      <span><strong>Kích thước gửi:</strong> ${imgW} × ${imgH} px</span>
-      <span><strong>Lưu ảnh trên máy chủ:</strong> ${data.stores_uploaded_images ? "Có" : "Không (chỉ RAM)"}</span>
+      <span><strong>Toàn trình (E2E):</strong> ${Math.round(e2eMs)} ms</span>
+      <span><strong>Server:</strong> ${serverMs} ms</span>
+      <span><strong>Lưu ảnh:</strong> ${data.stores_uploaded_images ? "Có" : "Không (RAM)"}</span>
     `;
 
     showWorkspaceState("result");
@@ -696,7 +608,7 @@
     }
   }
 
-  // --- Core Analyze Flow ---
+  // --- Analyze Flow ---
   async function analyzeCurrentImage() {
     if (!currentImagePayload || isAnalyzing) return;
     stopSpeaking();
@@ -710,38 +622,26 @@
     try {
       const resp = await fetch(`${base}/api/ext/analyze`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
           image_base64: currentImagePayload.dataUrl,
           crop_meta: {
             source: "scamcure-web-ui",
             variant: currentImagePayload.variant,
             was_resized_client: currentImagePayload.wasResized,
-            original_width: currentImagePayload.origW,
-            original_height: currentImagePayload.origH,
           },
         }),
       });
-
       const e2eMs = performance.now() - t0;
       const data = await resp.json().catch(() => null);
-
       if (!resp.ok || !data || !data.ok) {
-        const msg =
-          (data && data.error) ||
-          `Máy chủ trả về lỗi HTTP ${resp.status}. Hãy kiểm tra lại kết nối Colab/Server.`;
-        throw new Error(msg);
+        throw new Error((data && data.error) || `Lỗi HTTP ${resp.status}.`);
       }
-
-      setStatusPill("online", `Sẵn sàng (${Object.keys(data.models || {}).join(" + ")})`);
+      const nModels = Object.keys(data.models || {}).length;
+      setStatusPill("online", `Sẵn sàng (${nModels})`);
       renderResult(data, e2eMs, true);
     } catch (err) {
-      els.errorMessage.textContent =
-        err.message ||
-        "Không thể gửi ảnh tới máy chủ ScamCure. Hãy kiểm tra lại đường dẫn máy chủ hoặc kết nối mạng.";
+      els.errorMessage.textContent = err.message || "Không thể kết nối máy chủ ScamCure.";
       showWorkspaceState("error");
     } finally {
       isAnalyzing = false;
@@ -759,23 +659,20 @@
       updatePreviewPanel(prepared);
       await analyzeCurrentImage();
     } catch (err) {
-      alert(err.message || "Không thể mở tệp ảnh này.");
+      alert(err.message || "Không thể đọc tệp ảnh.");
     }
   }
 
-  // --- Event Listeners ---
+  // --- Events ---
   function bindEvents() {
-    // Font size toggle
     applyLargeText(localStorage.getItem(STORAGE_FONT_KEY) === "1");
     els.btnFontToggle.addEventListener("click", () => {
-      const next = !document.documentElement.classList.contains("large-text");
-      applyLargeText(next);
+      applyLargeText(!document.documentElement.classList.contains("large-text"));
     });
 
-    // API settings drawer
     const toggleApiPanel = (forceOpen) => {
-      const isHidden = els.apiPanel.classList.contains("hidden");
-      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : isHidden;
+      const shouldOpen =
+        typeof forceOpen === "boolean" ? forceOpen : els.apiPanel.classList.contains("hidden");
       els.apiPanel.classList.toggle("hidden", !shouldOpen);
       els.btnApiStatus.setAttribute("aria-expanded", String(shouldOpen));
       if (shouldOpen) {
@@ -790,20 +687,42 @@
 
     els.btnSaveApi.addEventListener("click", async () => {
       const cleaned = normalizeBaseUrl(els.inputApiBase.value);
-      if (cleaned) {
-        localStorage.setItem(STORAGE_API_KEY, cleaned);
-      } else {
-        localStorage.removeItem(STORAGE_API_KEY);
-      }
+      if (cleaned) localStorage.setItem(STORAGE_API_KEY, cleaned);
+      else localStorage.removeItem(STORAGE_API_KEY);
       await checkApiHealth();
     });
 
-    // File picker triggers
+    els.tabBtnChecker.addEventListener("click", () => switchMainTab("checker"));
+    els.tabBtnRecovery.addEventListener("click", () => switchMainTab("recovery"));
+    els.btnJumpRecovery.addEventListener("click", () => {
+      switchMainTab("recovery");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // Exclusive accordion behavior on Tab 2 so only 1 situation opens at a time
+    const recoveryItems = document.querySelectorAll(".recovery-item");
+    recoveryItems.forEach((det) => {
+      det.addEventListener("toggle", () => {
+        if (det.open) {
+          stopSpeaking();
+          recoveryItems.forEach((other) => {
+            if (other !== det) other.open = false;
+          });
+        }
+      });
+    });
+
+    document.querySelectorAll(".btn-speak-guide").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const speech = btn.getAttribute("data-guide-speech");
+        if (speech) speakArbitraryText(speech, btn);
+      });
+    });
+
     els.btnPickFile.addEventListener("click", (e) => {
       e.stopPropagation();
       els.fileInput.click();
     });
-
     els.dropZone.addEventListener("click", () => els.fileInput.click());
     els.dropZone.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -816,17 +735,12 @@
     els.btnReanalyze.addEventListener("click", () => analyzeCurrentImage());
     els.btnRetryAnalyze.addEventListener("click", () => analyzeCurrentImage());
 
-    // JPEG 50% Compression Simulation
     els.btnTestJpeg50.addEventListener("click", async () => {
       if (!originalImagePayload || isAnalyzing) return;
-      try {
-        const compressed = await createJpeg50Variant(originalImagePayload);
-        currentImagePayload = compressed;
-        updatePreviewPanel(compressed);
-        await analyzeCurrentImage();
-      } catch (err) {
-        alert(err.message || "Không thể nén mô phỏng ảnh này.");
-      }
+      const compressed = await createJpeg50Variant(originalImagePayload);
+      currentImagePayload = compressed;
+      updatePreviewPanel(compressed);
+      await analyzeCurrentImage();
     });
 
     els.btnRestoreOriginal.addEventListener("click", async () => {
@@ -844,14 +758,11 @@
       }
     });
 
-    // Drag & Drop anywhere on window
     window.addEventListener("dragover", (e) => {
       e.preventDefault();
       els.dropZone.classList.add("drag-over");
     });
-    window.addEventListener("dragleave", () => {
-      els.dropZone.classList.remove("drag-over");
-    });
+    window.addEventListener("dragleave", () => els.dropZone.classList.remove("drag-over"));
     window.addEventListener("drop", (e) => {
       e.preventDefault();
       els.dropZone.classList.remove("drag-over");
@@ -859,7 +770,6 @@
       if (file) handleIncomingFile(file);
     });
 
-    // Clipboard Paste (Ctrl+V) anywhere
     window.addEventListener("paste", (e) => {
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
@@ -875,47 +785,27 @@
       }
     });
 
-    // Speech & Copy Summary
     els.btnSpeakResult.addEventListener("click", () => speakCurrentResult());
 
     els.btnCopySummary.addEventListener("click", async () => {
       if (!lastResultSummaryText) return;
       try {
         await navigator.clipboard.writeText(lastResultSummaryText);
-        els.actionFeedback.textContent = "Đã sao chép — bạn có thể dán vào Zalo/Tin nhắn để hỏi người thân.";
+        els.actionFeedback.textContent = "Đã sao chép tóm tắt.";
       } catch {
-        els.actionFeedback.textContent = "Trình duyệt chưa cấp quyền sao chép tự động.";
+        els.actionFeedback.textContent = "Không sao chép tự động được.";
       }
     });
 
-    // Clear RAM session history
     els.btnClearHistory.addEventListener("click", () => {
       sessionHistory = [];
       activeHistoryId = null;
       renderHistoryStrip();
     });
 
-    // Main Tabs (Checker vs Post-Scam Guide)
-    els.tabBtnChecker.addEventListener("click", () => switchMainTab("checker"));
-    els.tabBtnRecovery.addEventListener("click", () => switchMainTab("recovery"));
-    if (els.btnJumpRecovery) {
-      els.btnJumpRecovery.addEventListener("click", () => {
-        switchMainTab("recovery");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-    }
-
-    document.querySelectorAll(".btn-speak-guide").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const speech = btn.getAttribute("data-guide-speech");
-        if (speech) speakArbitraryText(speech, btn);
-      });
-    });
-
     window.addEventListener("beforeunload", () => stopSpeaking());
   }
 
-  // --- Boot ---
   bindEvents();
   checkApiHealth();
 })();
