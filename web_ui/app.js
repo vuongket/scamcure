@@ -163,15 +163,20 @@
     window.speechSynthesis.speak(utter);
   }
 
-  // --- Smooth Sliding Tab Switcher ---
+  let tabCollapseTimer = null;
+
+  // --- Concurrent Dual-Panel Sliding Tab Switcher (60fps, Zero Clip, Zero Jump) ---
   function switchMainTab(tabName) {
     if (tabName === currentTab) return;
     stopSpeaking();
+    if (tabCollapseTimer) {
+      clearTimeout(tabCollapseTimer);
+      tabCollapseTimer = null;
+    }
 
     const isChecker = tabName === "checker";
     currentTab = tabName;
 
-    // Move header glider pill smoothly
     if (els.modeTabsNav) {
       els.modeTabsNav.setAttribute("data-active", tabName);
     }
@@ -184,36 +189,83 @@
 
     const incoming = isChecker ? els.tabPanelChecker : els.tabPanelRecovery;
     const outgoing = isChecker ? els.tabPanelRecovery : els.tabPanelChecker;
-    const animClass = isChecker ? "slide-in-left" : "slide-in-right";
+    const incomingStartClass = isChecker ? "is-inactive-left" : "is-inactive-right";
+    const outgoingEndClass = isChecker ? "is-inactive-right" : "is-inactive-left";
 
-    outgoing.hidden = true;
-    outgoing.classList.remove("slide-in-left", "slide-in-right");
-
-    incoming.hidden = false;
-    incoming.classList.remove("slide-in-left", "slide-in-right");
-    // Trigger reflow to restart smooth directional slide animation
+    // Uncollapse incoming at its off-center starting offset, force layout read, then glide both concurrently
+    incoming.classList.remove("is-collapsed", "is-active", "is-inactive-left", "is-inactive-right");
+    incoming.classList.add(incomingStartClass);
+    incoming.setAttribute("aria-hidden", "false");
+    incoming.removeAttribute("inert");
     void incoming.offsetWidth;
-    incoming.classList.add(animClass);
+
+    requestAnimationFrame(() => {
+      incoming.classList.remove(incomingStartClass);
+      incoming.classList.add("is-active");
+
+      outgoing.classList.remove("is-active", "is-inactive-left", "is-inactive-right");
+      outgoing.classList.add(outgoingEndClass);
+      outgoing.setAttribute("aria-hidden", "true");
+      outgoing.setAttribute("inert", "");
+    });
+
+    // Only collapse outgoing height AFTER its fade-out finishes (340ms)
+    tabCollapseTimer = setTimeout(() => {
+      outgoing.classList.add("is-collapsed");
+      tabCollapseTimer = null;
+    }, 360);
   }
 
-  // --- Smooth Accordion Helper ---
+  // --- Pixel-Accurate Smooth Height Engine (Works for Accordions & Drawers, Zero Snap) ---
+  function animateExpandablePanel(panelEl, open) {
+    if (!panelEl) return;
+    if (panelEl._animTimer) {
+      clearTimeout(panelEl._animTimer);
+      panelEl._animTimer = null;
+    }
+
+    if (open) {
+      panelEl.style.height = `${panelEl.offsetHeight}px`;
+      const targetH = panelEl.scrollHeight;
+      requestAnimationFrame(() => {
+        panelEl.style.height = `${targetH}px`;
+      });
+      panelEl._animTimer = setTimeout(() => {
+        panelEl.style.height = "auto";
+        panelEl._animTimer = null;
+      }, 380);
+    } else {
+      panelEl.style.height = `${panelEl.scrollHeight}px`;
+      // Force layout read so browser transitions smoothly from exact scrollHeight -> 0px
+      void panelEl.offsetHeight;
+      requestAnimationFrame(() => {
+        panelEl.style.height = "0px";
+      });
+    }
+  }
+
   function toggleSmoothAccordion(accEl, forceOpen, exclusiveGroup) {
     const trigger = accEl.querySelector(":scope > .smooth-trigger");
+    const panel = accEl.querySelector(":scope > .smooth-panel");
     const isOpen = accEl.classList.contains("is-open");
     const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+    if (nextOpen === isOpen) return;
 
     if (nextOpen && exclusiveGroup) {
       exclusiveGroup.forEach((other) => {
         if (other !== accEl && other.classList.contains("is-open")) {
           other.classList.remove("is-open");
           const otherTrig = other.querySelector(":scope > .smooth-trigger");
+          const otherPanel = other.querySelector(":scope > .smooth-panel");
           if (otherTrig) otherTrig.setAttribute("aria-expanded", "false");
+          animateExpandablePanel(otherPanel, false);
         }
       });
     }
 
     accEl.classList.toggle("is-open", nextOpen);
     if (trigger) trigger.setAttribute("aria-expanded", String(nextOpen));
+    animateExpandablePanel(panel, nextOpen);
   }
 
   // --- API Connection ---
@@ -758,9 +810,11 @@
     const toggleApiPanel = (forceOpen) => {
       const isOpen = els.apiPanel.classList.contains("is-open");
       const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+      if (shouldOpen === isOpen) return;
       els.apiPanel.classList.toggle("is-open", shouldOpen);
       els.apiPanel.setAttribute("aria-hidden", String(!shouldOpen));
       els.btnApiStatus.setAttribute("aria-expanded", String(shouldOpen));
+      animateExpandablePanel(els.apiPanel, shouldOpen);
       if (shouldOpen) {
         els.inputApiBase.value = normalizeBaseUrl(localStorage.getItem(STORAGE_API_KEY));
         els.inputApiBase.focus();

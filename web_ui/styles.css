@@ -377,21 +377,21 @@ input:focus-visible {
   background: #c2410c;
 }
 
-/* Smooth Animated API Drawer */
+/* Smooth Animated API Drawer (Pixel-accurate JS height engine) */
 .drawer-shell {
-  display: grid;
-  grid-template-rows: 0fr;
+  height: 0;
   opacity: 0;
-  transition: grid-template-rows 0.32s var(--ease-spring), opacity 0.24s ease;
+  overflow: hidden;
+  will-change: height, opacity;
+  transition: height 0.34s var(--ease-spring), opacity 0.25s ease;
 }
 
 .drawer-shell.is-open {
-  grid-template-rows: 1fr;
   opacity: 1;
 }
 
 .drawer-inner {
-  overflow: hidden;
+  min-height: 0;
 }
 
 .api-panel {
@@ -431,53 +431,51 @@ input:focus-visible {
   color: var(--text-secondary);
 }
 
-/* Smooth Sliding Tab Viewport & Panels */
+/* Top-Anchored Layout & True Concurrent Dual-Panel Tab Cross-Slide */
 .main-wrap {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding-top: 1.8rem;
-  padding-bottom: 2.2rem;
+  justify-content: flex-start;
+  padding-top: clamp(1.8rem, 4.5vh, 3rem);
+  padding-bottom: 2.5rem;
 }
 
 .tab-viewport {
-  position: relative;
+  display: grid;
+  grid-template-columns: 100%;
+  align-items: start;
   width: 100%;
+  position: relative;
 }
 
-.tab-panel[hidden] {
-  display: none !important;
+.tab-panel {
+  grid-area: 1 / 1;
+  width: 100%;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+  transition:
+    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.28s ease;
 }
 
-.tab-panel.slide-in-right {
-  animation: slideInFromRight 0.36s var(--ease-spring) both;
+.tab-panel.is-inactive-left {
+  opacity: 0;
+  transform: translate3d(-44px, 0, 0);
+  pointer-events: none;
 }
 
-.tab-panel.slide-in-left {
-  animation: slideInFromLeft 0.36s var(--ease-spring) both;
+.tab-panel.is-inactive-right {
+  opacity: 0;
+  transform: translate3d(44px, 0, 0);
+  pointer-events: none;
 }
 
-@keyframes slideInFromRight {
-  from {
-    opacity: 0;
-    transform: translate3d(26px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes slideInFromLeft {
-  from {
-    opacity: 0;
-    transform: translate3d(-26px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+.tab-panel.is-collapsed {
+  height: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
 }
 
 @keyframes fadeUpSoft {
@@ -491,26 +489,32 @@ input:focus-visible {
   }
 }
 
-/* Universal Smooth Accordion Engine (CSS Grid 0fr -> 1fr) */
+/* Pixel-Accurate Smooth Accordion Engine (Zero Snap, 60fps Interpolation) */
 .smooth-panel {
-  display: grid;
-  grid-template-rows: 0fr;
+  height: 0;
   opacity: 0;
-  transition: grid-template-rows 0.34s var(--ease-spring), opacity 0.24s ease;
+  overflow: hidden;
+  will-change: height, opacity;
+  transition: height 0.36s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease;
 }
 
 .smooth-accordion.is-open > .smooth-panel {
-  grid-template-rows: 1fr;
   opacity: 1;
 }
 
 .smooth-panel-inner {
-  overflow: hidden;
+  min-height: 0;
+  transform: translate3d(0, -6px, 0);
+  transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.smooth-accordion.is-open > .smooth-panel > .smooth-panel-inner {
+  transform: translate3d(0, 0, 0);
 }
 
 .summary-chevron {
   display: inline-block;
-  transition: transform 0.28s var(--ease-spring);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
   color: var(--text-secondary);
 }
 
@@ -1356,14 +1360,9 @@ kbd {
   margin: 0;
 }
 
-/* Accessibility: Reduced Motion */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+/* Smooth glider pill transition */
+.tab-glider {
+  will-change: transform;
 }
 
 /* Responsive */
