@@ -123,6 +123,7 @@ def auto_register_modern_folder(
 
     kept_existing = 0
     newly_added = 0
+    skipped_corrupted: list[str] = []
     all_rows: list[dict[str, Any]] = []
 
     subdirs = sorted([d for d in raw_root.iterdir() if d.is_dir()])
@@ -153,6 +154,14 @@ def auto_register_modern_folder(
         )
         for img_p in img_files:
             rel_posix = img_p.relative_to(raw_root).as_posix()
+            # Kiểm tra nhanh ảnh đọc được bằng PIL để tự bỏ qua file hỏng/0-byte
+            try:
+                with Image.open(img_p) as im:
+                    im.load()
+            except Exception:
+                skipped_corrupted.append(rel_posix)
+                continue
+
             if rel_posix in existing_by_rel:
                 all_rows.append(existing_by_rel[rel_posix])
                 kept_existing += 1
@@ -188,10 +197,17 @@ def auto_register_modern_folder(
         for r in all_rows:
             writer.writerow({k: r.get(k, "") for k in PROVENANCE_HEADERS})
 
+    if skipped_corrupted:
+        print(
+            f"[CẢNH BÁO] Đã tự động bỏ qua {len(skipped_corrupted)} file ảnh hỏng/không đọc được: "
+            + ", ".join(skipped_corrupted[:10])
+        )
+
     return {
         "total_registered": len(all_rows),
         "kept_existing": kept_existing,
         "newly_added": newly_added,
+        "skipped_corrupted": len(skipped_corrupted),
     }
 
 
