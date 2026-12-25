@@ -882,7 +882,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         device=args.device,
     )
     demo = build_demo(detectors=detectors)
-    from extension_api import register_extension_api_routes
+    from extension_api import register_extension_api_routes, register_web_ui_routes
 
     fastapi_app, local_url, share_url = demo.launch(
         server_port=args.port,
@@ -890,7 +890,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         prevent_thread_lock=True,
     )
     register_extension_api_routes(fastapi_app, detectors=detectors)
+    ui_root = register_web_ui_routes(fastapi_app)
     base_api_url = (share_url or local_url or f"http://127.0.0.1:{args.port}").rstrip("/")
+    if ui_root is not None:
+        print(f"[ScamCure Web UI] Giao diện chính: {base_api_url}/ui/")
     print(f"[ScamCure Extension API] Health check: {base_api_url}/api/ext/health")
     print(f"[ScamCure Extension API] Analyze POST: {base_api_url}/api/ext/analyze (stores_images=False)")
     demo.block_thread()

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScamCure — Kiểm tra dấu hiệu ảnh AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M9.2 12.2L11.1 14.1L15.2 9.9"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ScamCure</span>
+          <span class="brand-tagline">Hỗ trợ kiểm tra dấu hiệu ảnh AI</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          id="btn-api-status"
+          class="status-pill status-checking"
+          aria-expanded="false"
+          aria-controls="api-settings-panel"
+          title="Cấu hình địa chỉ máy chủ phân tích"
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="api-status-text">Đang kiểm tra máy chủ...</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-font-toggle"
+          class="btn-ghost"
+          aria-pressed="false"
+          title="Bật/tắt cỡ chữ lớn dễ đọc"
+        >
+          <span aria-hidden="true">A+</span> Chữ lớn
+        </button>
+
+        <a
+          id="link-gradio-backup"
+          class="btn-ghost btn-gradio-link"
+          href="/"
+          title="Mở giao diện kỹ thuật Gradio (dự phòng)"
+        >
+          Bản kỹ thuật
+        </a>
+      </div>
+    </div>
+
+    <!-- Collapsible API Settings Drawer -->
+    <div id="api-settings-panel" class="api-panel hidden" role="region" aria-label="Cấu hình máy chủ ScamCure">
+      <div class="container api-panel-inner">
+        <div class="api-panel-head">
+          <div>
+            <strong>Địa chỉ máy chủ phân tích (ScamCure API)</strong>
+            <p class="muted-sm">
+              Khi mở trực tiếp từ link Colab (<code>/ui</code>), hệ thống tự động kết nối cùng máy chủ.
+              Nếu mở file HTML riêng trên máy, hãy dán link <code>https://...gradio.live</code> vào ô bên dưới.
+            </p>
+          </div>
+          <button type="button" id="btn-close-api-panel" class="btn-icon" aria-label="Đóng cài đặt">
+            ✕
+          </button>
+        </div>
+
+        <div class="api-form-row">
+          <label class="sr-only" for="input-api-base">URL máy chủ ScamCure</label>
+          <input
+            type="url"
+            id="input-api-base"
+            class="text-input"
+            placeholder="Ví dụ: https://xxxx.gradio.live hoặc để trống nếu dùng cùng máy chủ"
+            autocomplete="off"
+          />
+          <button type="button" id="btn-save-api" class="btn-primary">Lưu &amp; Kiểm tra</button>
+        </div>
+
+        <div id="api-health-detail" class="api-health-detail"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="main-content" class="container main-wrap">
+    <!-- Hero Intro (compact once image is active) -->
+    <section id="hero-section" class="hero">
+      <h1 class="hero-title">Kiểm tra dấu hiệu ảnh AI chỉ trong 1 bước</h1>
+      <p class="hero-subtitle">
+        Chọn hoặc dán bức ảnh bạn đang nghi ngờ để xem tín hiệu phân tích từ mô hình.
+        Ảnh chỉ được xử lý tạm thời trên bộ nhớ RAM và <strong>không lưu lại trên máy chủ</strong>.
+      </p>
+    </section>
+
+    <!-- Upload Empty State -->
+    <section id="upload-section" class="card upload-card" aria-label="Tải ảnh lên để kiểm tra">
+      <div
+        id="drop-zone"
+        class="drop-zone"
+        tabindex="0"
+        role="button"
+        aria-label="Chọn ảnh từ máy hoặc kéo thả ảnh vào đây"
+      >
+        <input
+          type="file"
+          id="file-input"
+          class="sr-only"
+          accept="image/png,image/jpeg,image/webp,image/bmp"
+        />
+
+        <div class="drop-icon" aria-hidden="true">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M4 16.5V17.5C4 18.88 5.12 20 6.5 20H17.5C18.88 20 20 18.88 20 17.5V16.5"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+            <path
+              d="M12 4V15M12 4L7.8 8.2M12 4L16.2 8.2"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+
+        <h2 class="drop-title">Tải ảnh cần kiểm tra lên đây</h2>
+        <p class="drop-desc">
+          Bấm nút bên dưới để chọn ảnh trong máy, kéo thả ảnh vào khung này, hoặc dán nhanh bằng phím
+          <kbd>Ctrl</kbd> + <kbd>V</kbd>.
+        </p>
+
+        <div class="drop-actions">
+          <button type="button" id="btn-pick-file" class="btn-primary btn-lg">
+            Chọn ảnh từ máy
+          </button>
+        </div>
+
+        <p class="drop-meta">
+          Hỗ trợ ảnh tĩnh JPG, PNG, WEBP · Tối đa 4 MB · Không lưu trữ ảnh
+        </p>
+      </div>
+
+      <!-- 3 Calm Steps -->
+      <div class="steps-grid" aria-label="Quy trình sử dụng gồm 3 bước">
+        <div class="step-item">
+          <span class="step-num">1</span>
+          <div>
+            <h3>Chọn hoặc dán ảnh</h3>
+            <p>Dùng ảnh gốc nếu có; ảnh chụp màn hình hoặc gửi qua mạng xã hội có thể bị nén giảm tín hiệu.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">2</span>
+          <div>
+            <h3>Xem 1 trong 3 mức tín hiệu</h3>
+            <p>Hệ thống đối chiếu 2 mô hình độc lập (UFD &amp; NPR) và giữ vùng <em>Chưa đủ cơ sở kết luận</em> khi tín hiệu mơ hồ.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">3</span>
+          <div>
+            <h3>Xác minh bình tĩnh</h3>
+            <p>Luôn kiểm chứng thêm qua người thân hoặc kênh liên lạc cũ trước khi tin tưởng hay chuyển tiền.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Inspection Workspace (Split on Desktop, 1-Col on Mobile) -->
+    <section id="workspace-section" class="workspace hidden" aria-label="Kết quả kiểm tra ảnh">
+      <!-- Left Column: Image Preview -->
+      <div class="workspace-left">
+        <div class="card preview-card">
+          <div class="preview-header">
+            <h2 class="section-heading">Ảnh đang kiểm tra</h2>
+            <button type="button" id="btn-change-image" class="btn-secondary btn-sm">
+              Chọn ảnh khác
+            </button>
+          </div>
+
+          <div class="preview-stage">
+            <img id="preview-img" src="" alt="Ảnh người dùng tải lên để kiểm tra" />
+          </div>
+
+          <div class="preview-meta-row">
+            <span id="preview-filename" class="meta-chip">Chưa có tên tệp</span>
+            <span id="preview-dimensions" class="meta-chip">—</span>
+          </div>
+
+          <p id="preview-resize-note" class="inline-note hidden"></p>
+
+          <div class="preview-actions">
+            <button type="button" id="btn-reanalyze" class="btn-primary btn-full">
+              Kiểm tra lại ảnh này
+            </button>
+          </div>
+
+          <p class="preview-hint">
+            Mẹo: Bạn có thể kéo thả ảnh mới hoặc bấm <kbd>Ctrl</kbd> + <kbd>V</kbd> ở bất kỳ đâu để đổi ảnh ngay.
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Column: Result + Guidance + Collapsible Tech Details -->
+      <div class="workspace-right">
+        <!-- Loading State -->
+        <div id="state-loading" class="card state-card hidden" role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 class="state-title">Đang phân tích tín hiệu ảnh...</h2>
+          <p class="state-desc">
+            Hệ thống đang chạy đối chiếu trên bộ nhớ tạm (không lưu ảnh). Vui lòng chờ trong giây lát.
+          </p>
+        </div>
+
+        <!-- Error State -->
+        <div id="state-error" class="card state-card state-error-card hidden" role="alert">
+          <div class="verdict-icon-wrap tone-alert" aria-hidden="true">!</div>
+          <h2 class="state-title">Chưa thể kết nối hoặc phân tích ảnh</h2>
+          <p id="error-message" class="state-desc"></p>
+          <div class="error-actions">
+            <button type="button" id="btn-retry-analyze" class="btn-primary">Thử lại</button>
+            <button type="button" id="btn-open-settings-from-error" class="btn-secondary">
+              Kiểm tra địa chỉ máy chủ
+            </button>
+          </div>
+        </div>
+
+        <!-- Result Container -->
+        <div id="state-result" class="result-stack hidden" aria-live="polite">
+          <!-- Primary Verdict Card -->
+          <article id="verdict-card" class="card verdict-card tone-neutral">
+            <div class="verdict-top">
+              <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true">
+                i
+              </div>
+              <div class="verdict-heading-group">
+                <span class="eyebrow">KẾT QUẢ KIỂM TRA SƠ BỘ</span>
+                <h2 id="verdict-title" class="verdict-title">—</h2>
+                <p id="verdict-consensus-sub" class="verdict-consensus-sub"></p>
+              </div>
+            </div>
+
+            <p id="verdict-plain-explanation" class="verdict-explanation"></p>
+
+            <!-- Mandatory Scientific Guardrail Box -->
+            <div class="guardrail-box">
+              <strong>Lưu ý bắt buộc khi đọc kết quả:</strong>
+              <ul>
+                <li>
+                  Nhãn <strong>“Chưa phát hiện dấu hiệu AI theo mô hình này”</strong>
+                  <u>không xác nhận</u> đây là ảnh thật hay giao dịch an toàn.
+                </li>
+                <li>
+                  Nhãn <strong>“Có dấu hiệu ảnh AI”</strong>
+                  <u>không tự kết luận</u> người gửi hay giao dịch là lừa đảo.
+                </li>
+                <li>
+                  Con số đầu ra là <strong>Điểm nghi ngờ</strong>, không phải xác suất phần trăm (%).
+                </li>
+              </ul>
+            </div>
+
+            <div class="verdict-footer-actions">
+              <button type="button" id="btn-copy-summary" class="btn-secondary">
+                Sao chép tóm tắt để hỏi người thân
+              </button>
+              <span id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
+            </div>
+          </article>
+
+          <!-- Calm Practical Action Card -->
+          <article class="card guidance-card">
+            <h3 class="section-heading">Gợi ý kiểm chứng bình tĩnh</h3>
+            <ul id="guidance-list" class="guidance-list"></ul>
+          </article>
+
+          <!-- Collapsible Technical Details (For Mentor / Judges) -->
+          <details id="tech-details" class="card tech-card">
+            <summary class="tech-summary">
+              <span>Xem chi tiết kỹ thuật (UFD / NPR / Ngưỡng khóa &amp; Độ trễ)</span>
+              <span class="summary-chevron" aria-hidden="true">▾</span>
+            </summary>
+
+            <div class="tech-body">
+              <p class="tech-intro">
+                Dưới đây là kết quả đối chiếu từng mô hình theo cặp ngưỡng đã khóa trên tập kiểm định
+                (<code>configs/thresholds.json</code>). Thang hiển thị vị trí <strong>Điểm nghi ngờ</strong>
+                so với ngưỡng <code>[low, high]</code>, <strong>không phải xác suất đã hiệu chỉnh</strong>.
+              </p>
+
+              <div id="models-grid" class="models-grid"></div>
+
+              <div id="latency-bar" class="latency-bar"></div>
+
+              <div class="scope-box">
+                <strong>Phạm vi đánh giá &amp; giới hạn khoa học:</strong>
+                <p>
+                  Hai mô hình nền (<code>UFD</code> và <code>NPR</code>) được đánh giá hệ thống trên ảnh tĩnh
+                  tập GenImage với ngưỡng khóa theo mục tiêu kiểm soát cảnh báo nhầm trên tập validation
+                  (không bảo đảm mọi điều kiện test đều giữ cùng mức). Ảnh qua nén mạnh, chụp màn hình
+                  (screenshot/crop) hoặc tạo từ các công cụ sinh ảnh đời mới chưa kiểm chứng đầy đủ có thể
+                  bị bỏ sót hoặc rơi vào vùng <em>Chưa đủ cơ sở kết luận</em>.
+                </p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>ScamCure</strong> — Giao diện hỗ trợ kiểm tra dấu hiệu ảnh AI tĩnh (Prototype nghiên cứu).
+        Không lưu trữ ảnh người dùng. Kết quả chỉ mang tính tham khảo kỹ thuật, không thay thế việc xác minh danh tính trực tiếp.
+      </p>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -19,6 +19,7 @@ import base64
 import binascii
 import io
 import time
+from pathlib import Path
 from typing import Any, Mapping
 
 from PIL import Image
@@ -289,3 +290,54 @@ def register_extension_api_routes(
     ]
     # Chèn lên đầu danh sách route để ưu tiên trước mount "/" của Gradio
     fastapi_app.router.routes[0:0] = ext_routes
+
+
+def register_web_ui_routes(
+    fastapi_app: Any,
+    web_ui_dir: str | Path | None = None,
+) -> Path | None:
+    """Phục vụ giao diện Web UI tĩnh thân thiện người dùng tại `/ui/` (giữ Gradio ở `/` làm dự phòng)."""
+    from starlette.requests import Request
+    from starlette.responses import FileResponse, JSONResponse, RedirectResponse
+    from starlette.routing import Route
+
+    ui_root = (
+        Path(web_ui_dir).resolve()
+        if web_ui_dir is not None
+        else (Path(__file__).resolve().parent / "web_ui")
+    )
+    index_file = ui_root / "index.html"
+    if not index_file.is_file():
+        return None
+
+    allowed_assets = {
+        "index.html": ("text/html; charset=utf-8", ui_root / "index.html"),
+        "styles.css": ("text/css; charset=utf-8", ui_root / "styles.css"),
+        "app.js": ("application/javascript; charset=utf-8", ui_root / "app.js"),
+    }
+
+    async def _ui_redirect(_request: Request) -> RedirectResponse:
+        return RedirectResponse(url="/ui/", status_code=307)
+
+    async def _ui_index(_request: Request) -> FileResponse:
+        return FileResponse(
+            index_file,
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    async def _ui_asset(request: Request) -> FileResponse | JSONResponse:
+        filename = str(request.path_params.get("filename", ""))
+        entry = allowed_assets.get(filename)
+        if entry is None or not entry[1].is_file():
+            return JSONResponse({"ok": False, "error": "Asset not found."}, status_code=404)
+        media_type, path = entry
+        return FileResponse(path, media_type=media_type, headers={"Cache-Control": "no-cache"})
+
+    ui_routes = [
+        Route("/ui", endpoint=_ui_redirect, methods=["GET"]),
+        Route("/ui/", endpoint=_ui_index, methods=["GET"]),
+        Route("/ui/{filename:str}", endpoint=_ui_asset, methods=["GET"]),
+    ]
+    fastapi_app.router.routes[0:0] = ui_routes
+    return ui_root
