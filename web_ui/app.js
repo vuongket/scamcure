@@ -74,6 +74,12 @@
     historySection: document.getElementById("history-section"),
     historyList: document.getElementById("history-list"),
     btnClearHistory: document.getElementById("btn-clear-history"),
+
+    tabBtnChecker: document.getElementById("tab-btn-checker"),
+    tabBtnRecovery: document.getElementById("tab-btn-recovery"),
+    tabPanelChecker: document.getElementById("tab-panel-checker"),
+    tabPanelRecovery: document.getElementById("tab-panel-recovery"),
+    btnJumpRecovery: document.getElementById("btn-jump-recovery"),
   };
 
   let originalImagePayload = null;
@@ -86,6 +92,7 @@
   // RAM-only session history (never written to localStorage/cookies)
   let sessionHistory = [];
   let activeHistoryId = null;
+  let activeGuideBtn = null;
 
   // --- Speech Synthesis (Vietnamese TTS for Older Adults) ---
   function stopSpeaking() {
@@ -95,6 +102,49 @@
     isSpeaking = false;
     els.btnSpeakResult.setAttribute("aria-pressed", "false");
     els.speakBtnLabel.textContent = "Nghe đọc kết quả";
+    if (activeGuideBtn) {
+      activeGuideBtn.textContent = "🔊 Nghe đọc 4 bước này";
+      activeGuideBtn = null;
+    }
+  }
+
+  function speakArbitraryText(text, guideBtn) {
+    if (!("speechSynthesis" in window)) {
+      alert("Trình duyệt hiện tại chưa hỗ trợ tính năng đọc giọng nói.");
+      return;
+    }
+    if (isSpeaking && activeGuideBtn === guideBtn) {
+      stopSpeaking();
+      return;
+    }
+    stopSpeaking();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "vi-VN";
+    utter.rate = 0.94;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const viVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("vi"));
+    if (viVoice) utter.voice = viVoice;
+
+    utter.onstart = () => {
+      isSpeaking = true;
+      activeGuideBtn = guideBtn;
+      guideBtn.textContent = "⏹ Dừng đọc";
+    };
+    utter.onend = () => stopSpeaking();
+    utter.onerror = () => stopSpeaking();
+    window.speechSynthesis.speak(utter);
+  }
+
+  function switchMainTab(tabName) {
+    stopSpeaking();
+    const isChecker = tabName === "checker";
+    els.tabBtnChecker.classList.toggle("active", isChecker);
+    els.tabBtnChecker.setAttribute("aria-selected", String(isChecker));
+    els.tabPanelChecker.classList.toggle("hidden", !isChecker);
+
+    els.tabBtnRecovery.classList.toggle("active", !isChecker);
+    els.tabBtnRecovery.setAttribute("aria-selected", String(!isChecker));
+    els.tabPanelRecovery.classList.toggle("hidden", isChecker);
   }
 
   function speakCurrentResult() {
@@ -702,6 +752,7 @@
 
   async function handleIncomingFile(file) {
     try {
+      switchMainTab("checker");
       const prepared = await prepareImageFile(file);
       originalImagePayload = prepared;
       currentImagePayload = prepared;
@@ -842,6 +893,23 @@
       sessionHistory = [];
       activeHistoryId = null;
       renderHistoryStrip();
+    });
+
+    // Main Tabs (Checker vs Post-Scam Guide)
+    els.tabBtnChecker.addEventListener("click", () => switchMainTab("checker"));
+    els.tabBtnRecovery.addEventListener("click", () => switchMainTab("recovery"));
+    if (els.btnJumpRecovery) {
+      els.btnJumpRecovery.addEventListener("click", () => {
+        switchMainTab("recovery");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+
+    document.querySelectorAll(".btn-speak-guide").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const speech = btn.getAttribute("data-guide-speech");
+        if (speech) speakArbitraryText(speech, btn);
+      });
     });
 
     window.addEventListener("beforeunload", () => stopSpeaking());

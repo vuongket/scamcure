@@ -111,6 +111,32 @@
 
   <!-- Main Content -->
   <main id="main-content" class="container main-wrap">
+    <!-- Primary Navigation Tabs -->
+    <nav class="mode-tabs" role="tablist" aria-label="Chức năng chính của ScamCure">
+      <button
+        type="button"
+        id="tab-btn-checker"
+        class="mode-tab active"
+        role="tab"
+        aria-selected="true"
+        aria-controls="tab-panel-checker"
+      >
+        Kiểm tra dấu hiệu ảnh AI
+      </button>
+      <button
+        type="button"
+        id="tab-btn-recovery"
+        class="mode-tab"
+        role="tab"
+        aria-selected="false"
+        aria-controls="tab-panel-recovery"
+      >
+        Việc cần làm sau khi bị lừa
+      </button>
+    </nav>
+
+    <!-- TAB 1: AI Image Checker -->
+    <div id="tab-panel-checker" role="tabpanel" aria-labelledby="tab-btn-checker">
     <!-- Hero Intro -->
     <section id="hero-section" class="hero">
       <h1 class="hero-title">Kiểm tra dấu hiệu ảnh AI chỉ trong 1 bước</h1>
@@ -327,6 +353,11 @@
           <article class="card guidance-card">
             <h3 class="section-heading">Gợi ý kiểm chứng bình tĩnh</h3>
             <ul id="guidance-list" class="guidance-list"></ul>
+            <div class="guidance-jump">
+              <button type="button" id="btn-jump-recovery" class="btn-ghost btn-sm">
+                Đã lỡ chuyển tiền hoặc lộ thông tin? Xem việc cần làm ngay →
+              </button>
+            </div>
           </article>
 
           <!-- Collapsible Technical Details (For Mentor / Judges) -->
@@ -397,6 +428,103 @@
           <div class="ext-step"><strong>2. Khoanh đúng ảnh</strong><span>Xem trước kích thước vùng cắt</span></div>
           <div class="ext-step"><strong>3. Nhận 3 mức tín hiệu</strong><span>Gọi chung API không lưu ảnh</span></div>
         </div>
+      </div>
+    </section>
+    </div>
+
+    <!-- TAB 2: Static Post-Scam Action Guide -->
+    <section
+      id="tab-panel-recovery"
+      class="recovery-panel hidden"
+      role="tabpanel"
+      aria-labelledby="tab-btn-recovery"
+    >
+      <div class="hero">
+        <h1 class="hero-title">Hướng dẫn xử lý ngay sau khi bị lừa</h1>
+        <p class="hero-subtitle">
+          Hãy giữ bình tĩnh, chọn đúng tình huống bạn đang gặp dưới đây và thực hiện lần lượt từng bước.
+          Nếu đang bối rối, hãy gọi người thân tin cậy đến bên cạnh hỗ trợ trực tiếp.
+        </p>
+      </div>
+
+      <div class="recovery-grid">
+        <!-- Scenario 1: Mất tiền -->
+        <article class="card recovery-card">
+          <div class="recovery-card-head">
+            <span class="recovery-num" aria-hidden="true">01</span>
+            <h2 class="recovery-title">Mất tiền</h2>
+          </div>
+          <ol class="recovery-steps">
+            <li><strong>Ngừng chuyển tiền</strong></li>
+            <li>
+              Gọi <strong>số tổng đài sau thẻ</strong>, nói:
+              <span class="quote-callout">“Tôi bị lừa, xin khóa tạm tài khoản nhận tiền”</span>
+            </li>
+            <li><strong>Chụp lại biên lai, tin nhắn</strong></li>
+            <li><strong>Báo công an xã, phường</strong></li>
+          </ol>
+          <button
+            type="button"
+            class="btn-secondary btn-sm btn-speak-guide"
+            data-guide-speech="Tình huống Mất tiền. Bước 1: Ngừng chuyển tiền. Bước 2: Gọi số tổng đài sau thẻ, nói: Tôi bị lừa, xin khóa tạm tài khoản nhận tiền. Bước 3: Chụp lại biên lai, tin nhắn. Bước 4: Báo công an xã, phường."
+          >
+            🔊 Nghe đọc 4 bước này
+          </button>
+        </article>
+
+        <!-- Scenario 2: Mất tài khoản -->
+        <article class="card recovery-card">
+          <div class="recovery-card-head">
+            <span class="recovery-num" aria-hidden="true">02</span>
+            <h2 class="recovery-title">Mất tài khoản</h2>
+          </div>
+          <ol class="recovery-steps">
+            <li><strong>Lấy lại tài khoản, đổi mật khẩu</strong></li>
+            <li><strong>Nhờ người thân tin cậy đến tận nơi</strong> giúp khóa người lạ ra</li>
+            <li><strong>Báo người thân đừng chuyển tiền</strong></li>
+            <li><strong>Chụp bằng chứng, báo công an</strong></li>
+          </ol>
+          <button
+            type="button"
+            class="btn-secondary btn-sm btn-speak-guide"
+            data-guide-speech="Tình huống Mất tài khoản. Bước 1: Lấy lại tài khoản, đổi mật khẩu. Bước 2: Nhờ người thân tin cậy đến tận nơi giúp khóa người lạ ra. Bước 3: Báo người thân đừng chuyển tiền. Bước 4: Chụp bằng chứng, báo công an."
+          >
+            🔊 Nghe đọc 4 bước này
+          </button>
+        </article>
+
+        <!-- Scenario 3: Lộ thông tin cá nhân -->
+        <article class="card recovery-card">
+          <div class="recovery-card-head">
+            <span class="recovery-num" aria-hidden="true">03</span>
+            <h2 class="recovery-title">Lộ thông tin cá nhân</h2>
+          </div>
+          <ol class="recovery-steps">
+            <li><strong>Ngừng gửi thêm thông tin</strong></li>
+            <li>
+              Gọi <strong>số tổng đài sau thẻ</strong>, nói:
+              <span class="quote-callout">“Tôi bị lộ thông tin, xin khóa thẻ và tài khoản”</span>
+            </li>
+            <li><strong>Dặn người thân xác minh cuộc gọi lạ</strong></li>
+            <li><strong>Chụp bằng chứng, báo công an</strong></li>
+          </ol>
+          <button
+            type="button"
+            class="btn-secondary btn-sm btn-speak-guide"
+            data-guide-speech="Tình huống Lộ thông tin cá nhân. Bước 1: Ngừng gửi thêm thông tin. Bước 2: Gọi số tổng đài sau thẻ, nói: Tôi bị lộ thông tin, xin khóa thẻ và tài khoản. Bước 3: Dặn người thân xác minh cuộc gọi lạ. Bước 4: Chụp bằng chứng, báo công an."
+          >
+            🔊 Nghe đọc 4 bước này
+          </button>
+        </article>
+      </div>
+
+      <div class="card anti-rescam-card">
+        <strong>Lưu ý quan trọng để tránh bị lừa lần 2:</strong>
+        <p>
+          Chỉ gọi đúng <strong>số tổng đài in ở mặt sau thẻ ngân hàng</strong> và trình báo trực tiếp tại
+          <strong>Công an xã, phường</strong> nơi cư trú (việc khóa thẻ/tra soát giao dịch thực hiện theo quy trình của từng ngân hàng và cơ quan chức năng).
+          Tuyệt đối <u>không tin</u> các tài khoản hay quảng cáo trên mạng hứa hẹn <em>“dịch vụ lấy lại tiền bị lừa”</em> hoặc yêu cầu đóng phí trước.
+        </p>
       </div>
     </section>
   </main>

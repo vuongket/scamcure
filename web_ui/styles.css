@@ -374,8 +374,131 @@ summary:focus-visible {
 /* Main Content */
 .main-wrap {
   flex: 1;
-  padding-top: 1.8rem;
+  padding-top: 1.5rem;
   padding-bottom: 3rem;
+}
+
+/* Mode Tabs (Checker vs Post-Scam Guide) */
+.mode-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 560px;
+  margin: 0 auto 1.65rem;
+  padding: 0.35rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.mode-tab {
+  flex: 1 1 0;
+  min-height: 46px;
+  padding: 0.6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.mode-tab:hover {
+  color: var(--text-primary);
+}
+
+.mode-tab.active {
+  background: var(--bg-surface);
+  color: var(--accent);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.guidance-jump {
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Tab 2: Post-Scam Recovery Guide */
+.recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.2rem;
+  align-items: stretch;
+}
+
+.recovery-card {
+  padding: 1.4rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.recovery-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding-bottom: 0.85rem;
+  margin-bottom: 0.95rem;
+  border-bottom: 1.5px solid var(--accent-border);
+}
+
+.recovery-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.recovery-title {
+  margin: 0;
+  font-size: 1.22rem;
+  color: var(--text-primary);
+}
+
+.recovery-steps {
+  margin: 0 0 1.25rem;
+  padding-left: 1.35rem;
+  flex: 1;
+}
+
+.recovery-steps li {
+  margin-bottom: 0.75rem;
+  line-height: 1.55;
+}
+
+.recovery-steps li:last-child {
+  margin-bottom: 0;
+}
+
+.quote-callout {
+  display: block;
+  margin-top: 0.35rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.anti-rescam-card {
+  margin-top: 1.35rem;
+  padding: 1.15rem 1.35rem;
+  background: var(--tone-uncertain-bg);
+  border-color: var(--tone-uncertain-border);
+  font-size: 0.93rem;
+}
+
+.anti-rescam-card p {
+  margin: 0.35rem 0 0;
 }
 
 .hero {
@@ -1218,7 +1341,8 @@ kbd {
   }
 
   .steps-grid,
-  .extension-body {
+  .extension-body,
+  .recovery-grid {
     grid-template-columns: 1fr;
   }
 }
