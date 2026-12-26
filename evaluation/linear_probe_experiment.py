@@ -84,6 +84,15 @@ def _make_web_jpeg_pil(img: Image.Image, quality: int = 65) -> Image.Image:
         return reloaded.convert("RGB")
 
 
+def _make_banner_card_pil(img: Image.Image) -> Image.Image:
+    """Mô phỏng ảnh kèm viền/thanh chữ trắng bên dưới (kiểu meme, card web, screenshot bài đăng MXH) cho tập `dev`."""
+    rgb = img.convert("RGB")
+    bar_h = max(24, int(round(rgb.height * 0.18)))
+    canvas = Image.new("RGB", (rgb.width, rgb.height + bar_h), (248, 250, 252))
+    canvas.paste(rgb, (0, 0))
+    return _make_web_jpeg_pil(canvas, quality=75)
+
+
 def partition_val_into_subdev_subval(
     manifest_rows: Sequence[Mapping[str, Any]],
     subdev_ratio: float = 0.70,
@@ -154,7 +163,7 @@ def extract_features_and_ufd_scores(
             with Image.open(dataset_root / str(r["filepath"])) as im:
                 rgb = im.convert("RGB")
                 imgs.append(rgb)
-                # Sinh thêm biến thể screen-crop & nén web JPEG65 cho các ảnh original thuộc tập `dev`
+                # Sinh thêm biến thể screen-crop, nén web JPEG65 & card viền chữ cho các ảnh original thuộc tập `dev`
                 if (
                     augment_screen_crop_on_dev
                     and str(r["split"]).strip() == "dev"
@@ -165,6 +174,8 @@ def extract_features_and_ufd_scores(
                     dev_crop_imgs.append(_make_screen_crop_pil(rgb))
                     dev_crop_meta.append((lbl_i, gid_s))
                     dev_crop_imgs.append(_make_web_jpeg_pil(rgb, quality=65))
+                    dev_crop_meta.append((lbl_i, gid_s))
+                    dev_crop_imgs.append(_make_banner_card_pil(rgb))
                     dev_crop_meta.append((lbl_i, gid_s))
 
         ufd_detector._sync_device()
@@ -504,6 +515,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=0.05,
         help="Mục tiêu trần FPR trên tập val khi chọn ngưỡng cho CLIP_LP (mặc định: 0.05).",
     )
+    parser.add_argument(
+        "--no-auto-aux-genimage",
+        action="store_true",
+        help="Tắt cơ chế tự động tìm & gộp GenImage split=='val' trên Google Drive Colab.",
+    )
     args = parser.parse_args(argv)
 
     raw_rows = load_manifest(args.manifest_csv)
@@ -547,36 +563,122 @@ def main(argv: Sequence[str] | None = None) -> int:
     aux_x_list = [aug_x] if len(aug_y) > 0 else []
     aux_y_list = [aug_y] if len(aug_y) > 0 else []
     aux_g_list = list(aug_groups)
+    aux_val_x_list: list[np.ndarray] = []
+    aux_val_y_list: list[np.ndarray] = []
     aux_sources_note = ""
 
-    if args.aux_genimage_manifest is not None and args.aux_genimage_root is not None:
-        if args.aux_genimage_manifest.exists() and args.aux_genimage_root.exists():
-            print("[1b/4] Đang trích xuất đặc trưng phụ trợ từ RIÊNG `split == 'val'` của GenImage...")
-            aux_all = load_manifest(args.aux_genimage_manifest)
-            # CHỐT CHẶN CỨNG: Tuyệt đối chỉ lấy split == 'val' của GenImage, loại bỏ 100% GenImage test!
-            aux_val_only = [
-                {**dict(r), "split": "dev", "group_id": f"auxgen_{r['group_id']}"}
-                for r in aux_all
-                if str(r["split"]).strip() == "val"
-            ]
-            if aux_val_only:
-                ax_f, _, ax_aug_x, ax_aug_y, ax_aug_g = extract_features_and_ufd_scores(
-                    manifest_rows=aux_val_only,
-                    dataset_root=args.aux_genimage_root,
-                    ufd_detector=ufd,
-                    batch_size=args.batch_size,
-                    augment_screen_crop_on_dev=True,
+    aux_manifest = args.aux_genimage_manifest
+    aux_root = args.aux_genimage_root
+
+    # Tự động phát hiện GenImage `val` trên Google Drive Colab ngay cả khi notebook đang mở chưa truyền cờ --aux-genimage-*
+    if (
+        (not args.bootstrap_from_val_split)
+        and (not args.no_auto_aux_genimage)
+        and (aux_manifest is None or aux_root is None)
+    ):
+        for cand_drive in (
+            Path("/content/drive/MyDrive/OPC | Team ScamCure/ScamCure Product"),
+            Path("/content/drive/MyDrive/ScamCure Product"),
+            Path("/content/drive/MyDrive/ScamCure"),
+        ):
+            m_v1 = cand_drive / "manifests" / "dataset_manifest_v1.csv"
+            c_v1 = cand_drive / "datasets" / "curated_v1"
+            if m_v1.is_file() and c_v1.is_dir():
+                import shutil
+                from concurrent.futures import ThreadPoolExecutor
+
+                ssd_curated = Path("/content/local_datasets/curated_v1")
+                val_only_rows = [
+                    r for r in load_manifest(m_v1) if str(r["split"]).strip() == "val"
+                ]
+                print(
+                    f"[AUTO-AUX] Tìm thấy GenImage `val` trên Drive ({len(val_only_rows)} dòng tại '{cand_drive}'). "
+                    "Đang đồng bộ nhanh sang SSD cục bộ để gộp huấn luyện + chọn ngưỡng đa nguồn..."
                 )
-                aux_x_list.append(ax_f)
-                aux_y_list.append(
-                    np.asarray([int(r["true_label"]) for r in aux_val_only], dtype=np.int32)
+
+                def _sync_one_val(row: Mapping[str, Any]) -> None:
+                    src_f = c_v1 / str(row["filepath"])
+                    dst_f = ssd_curated / str(row["filepath"])
+                    if src_f.is_file() and (
+                        (not dst_f.is_file()) or dst_f.stat().st_size != src_f.stat().st_size
+                    ):
+                        dst_f.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src_f, dst_f)
+
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    list(pool.map(_sync_one_val, val_only_rows))
+                aux_manifest = m_v1
+                aux_root = ssd_curated
+                break
+
+    if aux_manifest is not None and aux_root is not None:
+        if aux_manifest.exists() and aux_root.exists():
+            print(
+                "[1b/4] Đang nạp & tách RIÊNG `split == 'val'` của GenImage thành `aux_dev (70%)` + `aux_val (30%)` "
+                "(tuyệt đối không chạm `GenImage test`)..."
+            )
+            aux_all = load_manifest(aux_manifest)
+            # Lọc cứng split == 'val' và tự động bỏ qua mọi file ảnh hỏng/thiếu trên đĩa
+            raw_aux_val: list[dict[str, Any]] = []
+            skipped_aux = 0
+            for r in aux_all:
+                if str(r["split"]).strip() != "val":
+                    continue
+                fp = aux_root / str(r["filepath"])
+                try:
+                    with Image.open(fp) as im:
+                        im.verify()
+                    raw_aux_val.append({**dict(r), "group_id": f"auxgen_{r['group_id']}"})
+                except Exception:
+                    skipped_aux += 1
+            if skipped_aux:
+                print(f"[INFO] Đã tự bỏ qua {skipped_aux} file ảnh lỗi/thiếu trong aux_genimage_manifest.")
+
+            if raw_aux_val:
+                aux_partitioned = partition_val_into_subdev_subval(
+                    raw_aux_val, subdev_ratio=0.70, seed=42
                 )
-                aux_g_list.extend(str(r["group_id"]) for r in aux_val_only)
-                if len(ax_aug_y) > 0:
-                    aux_x_list.append(ax_aug_x)
-                    aux_y_list.append(ax_aug_y)
-                    aux_g_list.extend(ax_aug_g)
-                aux_gens = sorted({str(r["generator"]).strip() for r in aux_val_only})
+                aux_dev_rows = [r for r in aux_partitioned if r["split"] == "dev"]
+                aux_val_rows = [r for r in aux_partitioned if r["split"] == "val"]
+
+                if aux_dev_rows:
+                    ax_f, _, ax_aug_x, ax_aug_y, ax_aug_g = extract_features_and_ufd_scores(
+                        manifest_rows=aux_dev_rows,
+                        dataset_root=aux_root,
+                        ufd_detector=ufd,
+                        batch_size=args.batch_size,
+                        augment_screen_crop_on_dev=True,
+                    )
+                    aux_x_list.append(ax_f)
+                    aux_y_list.append(
+                        np.asarray([int(r["true_label"]) for r in aux_dev_rows], dtype=np.int32)
+                    )
+                    aux_g_list.extend(str(r["group_id"]) for r in aux_dev_rows)
+                    if len(ax_aug_y) > 0:
+                        aux_x_list.append(ax_aug_x)
+                        aux_y_list.append(ax_aug_y)
+                        aux_g_list.extend(ax_aug_g)
+
+                if aux_val_rows:
+                    # Đưa 30% cụm GenImage sub_val (kèm biến thể crop/JPEG65) vào tập chọn ngưỡng `val`
+                    # để cỡ mẫu chọn ngưỡng đủ lớn (~400+ ảnh thật), ổn định cặp ngưỡng [low, high].
+                    av_as_dev_for_aug = [{**r, "split": "dev"} for r in aux_val_rows]
+                    av_f, _, av_aug_x, av_aug_y, _ = extract_features_and_ufd_scores(
+                        manifest_rows=av_as_dev_for_aug,
+                        dataset_root=aux_root,
+                        ufd_detector=ufd,
+                        batch_size=args.batch_size,
+                        augment_screen_crop_on_dev=True,
+                    )
+                    aux_val_x_list.append(av_f)
+                    aux_val_y_list.append(
+                        np.asarray([int(r["true_label"]) for r in aux_val_rows], dtype=np.int32)
+                    )
+                    if len(av_aug_y) > 0:
+                        aux_val_x_list.append(av_aug_x)
+                        aux_val_y_list.append(av_aug_y)
+
+                aux_gens = sorted({str(r["generator"]).strip() for r in raw_aux_val})
                 aux_sources_note = f" + GenImage_val({','.join(aux_gens)})"
 
     merged_extra_x = np.vstack(aux_x_list) if aux_x_list else None
@@ -617,8 +719,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         for idx, r in enumerate(manifest_rows)
         if str(r["split"]).strip() == "val"
     ]
-    y_val = np.asarray([int(manifest_rows[i]["true_label"]) for i in val_mask], dtype=np.int32)
-    s_val = lp_probs[val_mask]
+    y_val_parts = [np.asarray([int(manifest_rows[i]["true_label"]) for i in val_mask], dtype=np.int32)]
+    s_val_parts = [lp_probs[val_mask]]
+    if aux_val_x_list:
+        aux_val_feats_norm = _l2_normalize_np(np.vstack(aux_val_x_list))
+        s_val_parts.append(clf.predict_proba(aux_val_feats_norm)[:, 1])
+        y_val_parts.extend(aux_val_y_list)
+    y_val = np.concatenate(y_val_parts)
+    s_val = np.concatenate(s_val_parts)
     best_val, val_notes = find_optimal_thresholds(
         y_true=y_val,
         scores=s_val,

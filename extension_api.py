@@ -121,7 +121,8 @@ def analyze_cropped_image_in_memory(
     models_out: dict[str, Any] = {}
     verdicts: dict[str, str] = {}
 
-    for key in ("UFD", "NPR", "CLIP_LP"):
+    raw_entries: dict[str, dict[str, Any]] = {}
+    for key in ("UFD", "CLIP_LP", "NPR"):
         det = detectors.get(key)
         if det is None:
             continue
@@ -150,28 +151,28 @@ def analyze_cropped_image_in_memory(
         note = getattr(det, "training_note", None)
         if note:
             entry["training_note"] = str(note)
-        models_out[key] = entry
+        raw_entries[key] = entry
 
-    unique_verdicts = set(verdicts.values())
-    if len(verdicts) >= 2 and len(unique_verdicts) == 1:
-        is_agreed = True
-        consensus = f"Đồng thuận ({len(verdicts)} mô hình): {next(iter(unique_verdicts))}"
-    elif len(verdicts) >= 2:
-        is_agreed = False
-        parts = [f"{k}: {v}" for k, v in verdicts.items()]
-        consensus = "Bất đồng (" + " | ".join(parts) + ")"
-    elif verdicts:
-        only_k, only_v = next(iter(verdicts.items()))
-        is_agreed = True
-        consensus = f"{only_k}: {only_v}"
-    else:
-        is_agreed = False
-        consensus = "Chưa có mô hình nào được kích hoạt trên server."
+    # Mô hình chính duy nhất ra kết luận cho người dùng phổ thông (ưu tiên CLIP_LP đa nguồn -> UFD)
+    primary_model = (
+        "CLIP_LP"
+        if "CLIP_LP" in verdicts
+        else ("UFD" if "UFD" in verdicts else (next(iter(verdicts)) if verdicts else ""))
+    )
+    for key in ("CLIP_LP", "UFD", "NPR"):
+        if key in raw_entries:
+            models_out[key] = {**raw_entries[key], "is_primary": key == primary_model}
+
+    primary_verdict = verdicts.get(primary_model, "Chưa có mô hình nào được kích hoạt trên server.")
+    is_agreed = len(set(verdicts.values())) <= 1
+    consensus = primary_verdict
 
     server_total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
 
     return {
         "ok": True,
+        "primary_model": primary_model,
+        "primary_verdict": primary_verdict,
         "consensus": consensus,
         "is_agreed": is_agreed,
         "labels_schema": {

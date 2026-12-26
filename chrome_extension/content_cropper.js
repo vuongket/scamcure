@@ -274,38 +274,32 @@
     canvas.getContext("2d").putImageData(imgData, 0, 0);
   }
 
-  function buildSimpleVerdict(modelsObj) {
-    const keys = Object.keys(modelsObj || {});
-    const verdicts = keys.map((k) => modelsObj[k].verdict);
-    const uniq = [...new Set(verdicts)];
+  function buildSimpleVerdict(resObj) {
+    const modelsObj = (resObj && resObj.models) || {};
+    const v =
+      (resObj && resObj.primary_verdict) ||
+      (modelsObj.CLIP_LP && modelsObj.CLIP_LP.verdict) ||
+      (modelsObj.UFD && modelsObj.UFD.verdict) ||
+      LABEL_UNCERTAIN;
 
-    if (uniq.length === 1) {
-      const v = uniq[0];
-      if (v === LABEL_AI_SIGNAL) {
-        return {
-          tone: "alert",
-          title: LABEL_AI_SIGNAL,
-          explain: "Vùng ảnh này có dấu hiệu giống ảnh tạo bằng AI. Hãy bình tĩnh xác minh lại qua người thân trước khi tin tưởng.",
-        };
-      }
-      if (v === LABEL_UNCERTAIN) {
-        return {
-          tone: "uncertain",
-          title: LABEL_UNCERTAIN,
-          explain: "Vùng ảnh chưa đủ rõ để kết luận (ảnh chụp màn hình thường bị nén). Không nên vội tin chỉ dựa vào kết quả này.",
-        };
-      }
+    if (v === LABEL_AI_SIGNAL) {
       return {
-        tone: "neutral",
-        title: LABEL_NO_AI_SIGNAL,
-        explain: "Máy chưa thấy dấu hiệu ảnh AI trên vùng cắt này — nhưng vẫn cần cảnh giác vì ảnh AI mới hoặc ảnh chụp màn hình có thể bị bỏ sót.",
+        tone: "alert",
+        title: LABEL_AI_SIGNAL,
+        explain: "Vùng ảnh này có dấu hiệu giống ảnh tạo bằng AI. Hãy bình tĩnh xác minh lại qua người thân trước khi tin tưởng.",
       };
     }
-
+    if (v === LABEL_UNCERTAIN) {
+      return {
+        tone: "uncertain",
+        title: LABEL_UNCERTAIN,
+        explain: "Vùng ảnh chưa đủ rõ để kết luận (ảnh chụp màn hình thường bị nén). Không nên vội tin chỉ dựa vào kết quả này.",
+      };
+    }
     return {
-      tone: "uncertain",
-      title: LABEL_UNCERTAIN,
-      explain: "Các bộ kiểm tra chưa cho cùng một nhận định trên vùng ảnh này. Hãy thận trọng xác minh thêm qua kênh tin cậy.",
+      tone: "neutral",
+      title: LABEL_NO_AI_SIGNAL,
+      explain: "Máy chưa thấy dấu hiệu ảnh AI trên vùng cắt này — nhưng vẫn cần cảnh giác vì ảnh AI mới hoặc ảnh chụp màn hình có thể bị bỏ sót.",
     };
   }
 
@@ -499,7 +493,7 @@
 
         const r = resp.result;
         const models = r.models || {};
-        const vm = buildSimpleVerdict(models);
+        const vm = buildSimpleVerdict(r);
 
         const modelCardHtml = (m, title, isExp = false) => {
           if (!m) return "";
@@ -546,9 +540,9 @@
             <div class="tech-body">
               <div class="tech-note">Con số đầu ra là <strong>Điểm nghi ngờ</strong>, không phải xác suất (%).</div>
               <div class="model-grid">
-                ${modelCardHtml(models.CLIP_LP, "CLIP_LP (Thử nghiệm đa nguồn)", true)}
-                ${modelCardHtml(models.UFD, "UFD (Mô hình nền)")}
-                ${modelCardHtml(models.NPR, "NPR (Mô hình nền)")}
+                ${modelCardHtml(models.CLIP_LP, "CLIP_LP (Mô hình chính đa nguồn)", true)}
+                ${modelCardHtml(models.UFD, "UFD (Mô hình nền đối chiếu)")}
+                ${modelCardHtml(models.NPR, "NPR (Đối chiếu nghiên cứu)")}
               </div>
               <div class="latency-bar">
                 Toàn trình: <strong>${clientE2eMs} ms</strong> · Server: <strong>${Number(r.server_total_ms).toFixed(1)} ms</strong> · Lưu ảnh: Không

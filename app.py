@@ -70,13 +70,13 @@ TRANSFORM_COMPARE_HEADERS = [
 
 
 def build_detectors(
-    model_choice: str = "both",
+    model_choice: str = "product",
     ufd_weights: str | Path | None = None,
     npr_weights: str | Path | None = None,
     clip_lp_weights: str | Path | None = None,
     device: str | None = None,
 ) -> dict[str, BaseDetector]:
-    """Khởi tạo bộ phát hiện cho giao diện (`both` nạp `UFD`, `NPR`, và tự nạp thêm `CLIP_LP` nếu đã train)."""
+    """Khởi tạo bộ phát hiện (`product` nạp `CLIP_LP` làm mô hình chính + `UFD` đối chiếu, loại bỏ `NPR` gây nhiễu)."""
     choice = model_choice.strip().lower()
     if choice == "mock":
         return {
@@ -85,7 +85,7 @@ def build_detectors(
         }
 
     detectors: dict[str, BaseDetector] = {}
-    if choice in {"both", "all", "ufd", "clip_lp"}:
+    if choice in {"product", "both", "all", "ufd", "clip_lp"}:
         from detectors.ufd_detector import UFDDetector
 
         detectors["UFD"] = UFDDetector(
@@ -101,7 +101,7 @@ def build_detectors(
             device=device,
             auto_download=True,
         )
-    if choice in {"both", "all", "clip_lp"}:
+    if choice in {"product", "both", "all", "clip_lp"}:
         from detectors.clip_lp_detector import (
             CLIPLinearProbeDetector,
             resolve_default_clip_lp_weights_path,
@@ -838,9 +838,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument(
         "--model",
-        choices=("both", "ufd", "npr", "mock"),
-        default="both",
-        help="Chế độ mô hình: 'both' (mặc định: UFD + NPR song song), 'ufd', 'npr', hoặc 'mock'.",
+        choices=("product", "both", "all", "ufd", "npr", "clip_lp", "mock"),
+        default="product",
+        help="Chế độ mô hình: 'product' (mặc định: CLIP_LP chính + UFD đối chiếu, tắt NPR), 'both' (thêm NPR cho nghiên cứu), 'ufd', 'npr', hoặc 'mock'.",
     )
     parser.add_argument(
         "--ufd-weights",

@@ -14,9 +14,9 @@
   const STORAGE_THEME_KEY = "scamcure_web_dark_theme";
 
   const MODEL_META = {
-    UFD: { title: "UFD (CLIP:ViT-L/14)", role: "Mô hình nền", experimental: false },
-    NPR: { title: "NPR (Pixel 2×2)", role: "Mô hình nền", experimental: false },
-    CLIP_LP: { title: "CLIP_LP", role: "Thử nghiệm đa nguồn", experimental: true },
+    CLIP_LP: { title: "CLIP_LP (Đa nguồn)", role: "Mô hình chính", experimental: true },
+    UFD: { title: "UFD (CLIP:ViT-L/14)", role: "Mô hình nền đối chiếu", experimental: false },
+    NPR: { title: "NPR (Pixel 2×2)", role: "Đối chiếu nghiên cứu", experimental: false },
   };
 
   const els = {
@@ -375,62 +375,52 @@
     return 33 + ((s - lo) / (hi - lo)) * 34;
   }
 
-  function buildPrimaryViewModel(data) {
-    const models = data.models || {};
-    const keys = Object.keys(models);
-    const verdicts = keys.map((k) => models[k].verdict);
-    const uniqueVerdicts = [...new Set(verdicts)];
+  function resolvePrimaryVerdict(data) {
+    if (data && data.primary_verdict) return data.primary_verdict;
+    const models = (data && data.models) || {};
+    if (models.CLIP_LP) return models.CLIP_LP.verdict;
+    if (models.UFD) return models.UFD.verdict;
+    const firstKey = Object.keys(models)[0];
+    return firstKey ? models[firstKey].verdict : LABEL_UNCERTAIN;
+  }
 
-    if (uniqueVerdicts.length === 1) {
-      const v = uniqueVerdicts[0];
-      if (v === LABEL_AI_SIGNAL) {
-        return {
-          tone: "alert",
-          title: LABEL_AI_SIGNAL,
-          explanation:
-            "Bức ảnh này có dấu hiệu giống ảnh tạo bằng AI. Ông bà khoan vội tin hay chuyển tiền — hãy gọi lại cho người quen bằng số điện thoại cũ để xác minh.",
-          guidance: [
-            "Khoan chuyển tiền, không đọc mã OTP hay chụp giấy tờ cá nhân gửi qua mạng.",
-            "Gọi lại trực tiếp bằng số điện thoại cũ đã lưu trong máy để hỏi rõ.",
-            "Gửi bức ảnh này cho con cháu hoặc người thân tin cậy cùng xem giúp.",
-          ],
-        };
-      }
-      if (v === LABEL_UNCERTAIN) {
-        return {
-          tone: "uncertain",
-          title: LABEL_UNCERTAIN,
-          explanation:
-            "Bức ảnh này chưa đủ rõ để máy kết luận (thường do ảnh bị mờ, nén khi gửi qua mạng xã hội). Ông bà không nên vội tin mà hãy hỏi thêm người thân.",
-          guidance: [
-            "Chưa vội tin tưởng hay làm theo yêu cầu đi kèm bức ảnh này.",
-            "Nếu có thể, hãy nhờ người gửi cung cấp ảnh gốc rõ nét hơn.",
-            "Hỏi con cháu hoặc gọi xác minh trực tiếp nếu có yêu cầu liên quan tới tiền bạc.",
-          ],
-        };
-      }
+  function buildPrimaryViewModel(data) {
+    const v = resolvePrimaryVerdict(data);
+    if (v === LABEL_AI_SIGNAL) {
       return {
-        tone: "neutral",
-        title: LABEL_NO_AI_SIGNAL,
+        tone: "alert",
+        title: LABEL_AI_SIGNAL,
         explanation:
-          "Máy hiện chưa thấy dấu hiệu ảnh AI trên bức ảnh này — nhưng ông bà vẫn cần cẩn thận, vì ảnh AI đời mới vẫn có thể qua mặt được máy.",
+          "Bức ảnh này có dấu hiệu giống ảnh tạo bằng AI. Ông bà khoan vội tin hay chuyển tiền — hãy gọi lại cho người quen bằng số điện thoại cũ để xác minh.",
         guidance: [
-          "Vẫn giữ cảnh giác nếu người gửi giục chuyển tiền gấp, vay mượn bất thường hoặc hù dọa.",
-          "Gọi xác minh trực tiếp qua số điện thoại quen thuộc trước khi làm theo.",
-          "Nhờ người thân xem cùng nếu cảm thấy có điều gì đó bất thường.",
+          "Khoan chuyển tiền, không đọc mã OTP hay chụp giấy tờ cá nhân gửi qua mạng.",
+          "Gọi lại trực tiếp bằng số điện thoại cũ đã lưu trong máy để hỏi rõ.",
+          "Gửi bức ảnh này cho con cháu hoặc người thân tin cậy cùng xem giúp.",
         ],
       };
     }
-
+    if (v === LABEL_UNCERTAIN) {
+      return {
+        tone: "uncertain",
+        title: LABEL_UNCERTAIN,
+        explanation:
+          "Bức ảnh này chưa đủ rõ để máy kết luận (thường do ảnh bị mờ, nén khi gửi qua mạng xã hội). Ông bà không nên vội tin mà hãy hỏi thêm người thân.",
+        guidance: [
+          "Chưa vội tin tưởng hay làm theo yêu cầu đi kèm bức ảnh này.",
+          "Nếu có thể, hãy nhờ người gửi cung cấp ảnh gốc rõ nét hơn.",
+          "Hỏi con cháu hoặc gọi xác minh trực tiếp nếu có yêu cầu liên quan tới tiền bạc.",
+        ],
+      };
+    }
     return {
-      tone: "uncertain",
-      title: LABEL_UNCERTAIN,
+      tone: "neutral",
+      title: LABEL_NO_AI_SIGNAL,
       explanation:
-        "Các bộ kiểm tra chưa cho ra cùng một nhận định trên bức ảnh này. Để an toàn, ông bà khoan vội tin và hãy xác minh trực tiếp qua người thân.",
+        "Máy hiện chưa thấy dấu hiệu ảnh AI trên bức ảnh này — nhưng ông bà vẫn cần cẩn thận, vì ảnh AI đời mới vẫn có thể qua mặt được máy.",
       guidance: [
-        "Coi đây là tình huống cần thận trọng: chưa vội tin ảnh thật và cũng chưa kết luận ngay là lừa đảo.",
-        "Không chuyển tiền hay gửi thông tin cá nhân khi chưa gọi xác minh trực tiếp.",
-        "Hỏi thêm con cháu hoặc người thân tin cậy trước khi quyết định.",
+        "Vẫn giữ cảnh giác nếu người gửi giục chuyển tiền gấp, vay mượn bất thường hoặc hù dọa.",
+        "Gọi xác minh trực tiếp qua số điện thoại quen thuộc trước khi làm theo.",
+        "Nhờ người thân xem cùng nếu cảm thấy có điều gì đó bất thường.",
       ],
     };
   }
