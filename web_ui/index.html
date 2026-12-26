@@ -335,31 +335,14 @@
 
             <!-- Result Stack -->
             <div id="state-result" class="result-stack hidden" aria-live="polite">
-              <!-- Core Verdict Card (Ultra-Clean Visual 3-Level Signal) -->
+              <!-- Core Verdict Card (Compact Highlighted Single-Result Spotlight) -->
               <article id="verdict-card" class="card verdict-card tone-neutral">
                 <div class="verdict-top">
                   <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true"></div>
-                  <h2 id="verdict-title" class="verdict-title">—</h2>
-                </div>
-
-                <!-- Intuitive 3-Level Visual Signal Bar -->
-                <div class="level-meter" role="img" aria-label="Thang 3 mức tín hiệu kiểm tra">
-                  <div id="meter-step-neutral" class="meter-step" data-tone="neutral">
-                    <span class="meter-bar"></span>
-                    <span class="meter-label">Chưa thấy dấu hiệu AI</span>
+                  <div class="verdict-heading-group">
+                    <h2 id="verdict-title" class="verdict-title">—</h2>
+                    <p id="verdict-plain-explanation" class="verdict-explanation"></p>
                   </div>
-                  <div id="meter-step-uncertain" class="meter-step" data-tone="uncertain">
-                    <span class="meter-bar"></span>
-                    <span class="meter-label">Chưa đủ cơ sở</span>
-                  </div>
-                  <div id="meter-step-alert" class="meter-step" data-tone="alert">
-                    <span class="meter-bar"></span>
-                    <span class="meter-label">Có dấu hiệu AI</span>
-                  </div>
-                </div>
-
-                <div class="verdict-bottom-row">
-                  <p id="verdict-plain-explanation" class="verdict-explanation"></p>
                   <button type="button" id="btn-copy-summary" class="btn-secondary btn-sm verdict-copy-btn">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <rect x="9" y="9" width="13" height="13" rx="2" />

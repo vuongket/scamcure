@@ -64,9 +64,6 @@
     verdictCard: document.getElementById("verdict-card"),
     verdictIcon: document.getElementById("verdict-icon"),
     verdictTitle: document.getElementById("verdict-title"),
-    meterStepNeutral: document.getElementById("meter-step-neutral"),
-    meterStepUncertain: document.getElementById("meter-step-uncertain"),
-    meterStepAlert: document.getElementById("meter-step-alert"),
     verdictPlainExplanation: document.getElementById("verdict-plain-explanation"),
     btnCopySummary: document.getElementById("btn-copy-summary"),
     actionFeedback: document.getElementById("action-feedback"),
@@ -523,11 +520,6 @@
 
     els.verdictTitle.textContent = vm.title;
     els.verdictPlainExplanation.textContent = vm.explanation;
-
-    // Highlight active segment on intuitive 3-level visual meter
-    els.meterStepNeutral.classList.toggle("is-active", vm.tone === "neutral");
-    els.meterStepUncertain.classList.toggle("is-active", vm.tone === "uncertain");
-    els.meterStepAlert.classList.toggle("is-active", vm.tone === "alert");
 
     els.guidanceList.innerHTML = "";
     for (const item of vm.guidance) {

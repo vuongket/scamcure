@@ -141,42 +141,55 @@
     }
     .btn-secondary:hover { background: #232d44; }
 
-    /* Minimalist Dark 3-Level Verdict Card */
+    /* Compact Highlighted Single-Result Card */
     .verdict-card {
-      margin-top: 10px; padding: 12px; border-radius: 14px;
+      margin-top: 10px; padding: 13px 14px; border-radius: 14px;
       border: 1px solid transparent; position: relative; overflow: hidden;
       animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .verdict-card::before {
-      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
     }
-    .tone-neutral { background: rgba(14, 116, 144, 0.16); border-color: rgba(56, 189, 248, 0.3); }
+    .tone-neutral {
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.24) 0%, rgba(14, 116, 144, 0.1) 100%);
+      border-color: rgba(56, 189, 248, 0.42);
+      box-shadow: 0 8px 24px -10px rgba(56, 189, 248, 0.28);
+    }
     .tone-neutral::before { background: #38bdf8; }
-    .tone-uncertain { background: rgba(180, 83, 9, 0.18); border-color: rgba(251, 191, 36, 0.32); }
+    .tone-uncertain {
+      background: linear-gradient(135deg, rgba(217, 119, 6, 0.24) 0%, rgba(180, 83, 9, 0.1) 100%);
+      border-color: rgba(251, 191, 36, 0.45);
+      box-shadow: 0 8px 24px -10px rgba(251, 191, 36, 0.28);
+    }
     .tone-uncertain::before { background: #fbbf24; }
-    .tone-alert { background: rgba(185, 28, 28, 0.18); border-color: rgba(248, 113, 113, 0.34); }
+    .tone-alert {
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.28) 0%, rgba(153, 27, 27, 0.12) 100%);
+      border-color: rgba(248, 113, 113, 0.5);
+      box-shadow: 0 8px 26px -10px rgba(248, 113, 113, 0.38);
+    }
     .tone-alert::before { background: #f87171; }
 
-    .verdict-title {
-      font-size: 15px; font-weight: 700; color: #f8fafc; margin: 0 0 10px; line-height: 1.3;
+    .verdict-row {
+      display: flex; align-items: flex-start; gap: 11px;
     }
+    .verdict-icon {
+      width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .tone-neutral .verdict-icon { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .tone-uncertain .verdict-icon { background: rgba(251, 191, 36, 0.2); color: #fcd34d; }
+    .tone-alert .verdict-icon { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
 
-    .level-meter {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
+    .verdict-body { min-width: 0; flex: 1; }
+    .verdict-title {
+      font-size: 16px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 4px; line-height: 1.28;
     }
-    .m-step { display: flex; flex-direction: column; gap: 3px; opacity: 0.34; }
-    .m-step.active { opacity: 1; }
-    .m-bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); }
-    .m-step.active[data-t="neutral"] .m-bar { background: #38bdf8; }
-    .m-step.active[data-t="uncertain"] .m-bar { background: #fbbf24; }
-    .m-step.active[data-t="alert"] .m-bar { background: #f87171; }
-    .m-lbl { font-size: 10px; font-weight: 600; color: #94a3b8; line-height: 1.2; }
-    .m-step.active[data-t="neutral"] .m-lbl { color: #7dd3fc; font-weight: 700; }
-    .m-step.active[data-t="uncertain"] .m-lbl { color: #fcd34d; font-weight: 700; }
-    .m-step.active[data-t="alert"] .m-lbl { color: #fca5a5; font-weight: 700; }
+    .tone-neutral .verdict-title { color: #e0f2fe; }
+    .tone-uncertain .verdict-title { color: #fef3c7; }
+    .tone-alert .verdict-title { color: #fee2e2; }
 
     .verdict-sub {
-      font-size: 11.5px; line-height: 1.45; color: #cbd5e1; margin: 2px 0 0;
+      font-size: 11.5px; line-height: 1.45; color: #cbd5e1; margin: 0;
     }
 
     /* Collapsible Technical Details (Dark) */
@@ -501,26 +514,22 @@
 
         const cleanBase = String(r.api_url || "").replace(/\/+$/, "");
 
+        const iconSvg =
+          vm.tone === "alert"
+            ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+            : vm.tone === "uncertain"
+            ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+            : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12.01" y2="16.5"/></svg>`;
+
         resultSlot.innerHTML = `
           <div class="verdict-card tone-${vm.tone}">
-            <div class="verdict-title">${escapeHtml(vm.title)}</div>
-
-            <div class="level-meter">
-              <div class="m-step${vm.tone === "neutral" ? " active" : ""}" data-t="neutral">
-                <span class="m-bar"></span>
-                <span class="m-lbl">Chưa thấy AI</span>
-              </div>
-              <div class="m-step${vm.tone === "uncertain" ? " active" : ""}" data-t="uncertain">
-                <span class="m-bar"></span>
-                <span class="m-lbl">Chưa đủ cơ sở</span>
-              </div>
-              <div class="m-step${vm.tone === "alert" ? " active" : ""}" data-t="alert">
-                <span class="m-bar"></span>
-                <span class="m-lbl">Có dấu hiệu AI</span>
+            <div class="verdict-row">
+              <div class="verdict-icon" aria-hidden="true">${iconSvg}</div>
+              <div class="verdict-body">
+                <div class="verdict-title">${escapeHtml(vm.title)}</div>
+                <p class="verdict-sub">${escapeHtml(vm.sub)}</p>
               </div>
             </div>
-
-            <p class="verdict-sub">${escapeHtml(vm.sub)}</p>
           </div>
 
           <details class="tech-details">
