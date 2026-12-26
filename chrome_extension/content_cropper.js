@@ -455,14 +455,14 @@
           <span class="privacy-chip">Chỉ gửi vùng cắt · Không lưu ảnh</span>
         </div>
 
-        <div class="btn-row">
+        <div id="sc-result-slot"></div>
+        <div class="btn-row" style="margin-top: 10px;">
           <button class="btn btn-primary" id="sc-send-btn" type="button">Kiểm tra vùng ảnh này</button>
         </div>
         <div class="btn-row">
           <button class="btn btn-secondary" id="sc-reselect-btn" type="button">Khoanh lại</button>
           <button class="btn btn-secondary" id="sc-cancel-btn" type="button">Hủy</button>
         </div>
-        <div id="sc-result-slot"></div>
       </div>
     `;
 
