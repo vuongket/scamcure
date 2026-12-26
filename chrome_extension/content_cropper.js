@@ -141,55 +141,66 @@
     }
     .btn-secondary:hover { background: #232d44; }
 
-    /* Compact Highlighted Single-Result Card */
+    /* High-Impact Highlighted Single-Result Spotlight Card */
     .verdict-card {
-      margin-top: 10px; padding: 13px 14px; border-radius: 14px;
-      border: 1px solid transparent; position: relative; overflow: hidden;
+      margin-top: 10px; padding: 15px 15px 14px 17px; border-radius: 15px;
+      border: 1.5px solid transparent; position: relative; overflow: hidden;
       animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .verdict-card::before {
-      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
     }
     .tone-neutral {
-      background: linear-gradient(135deg, rgba(14, 116, 144, 0.24) 0%, rgba(14, 116, 144, 0.1) 100%);
-      border-color: rgba(56, 189, 248, 0.42);
-      box-shadow: 0 8px 24px -10px rgba(56, 189, 248, 0.28);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(5, 150, 105, 0.12) 100%);
+      border-color: rgba(52, 211, 153, 0.65);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.2), 0 12px 32px -8px rgba(16, 185, 129, 0.42);
     }
-    .tone-neutral::before { background: #38bdf8; }
+    .tone-neutral::before { background: #10b981; }
     .tone-uncertain {
-      background: linear-gradient(135deg, rgba(217, 119, 6, 0.24) 0%, rgba(180, 83, 9, 0.1) 100%);
-      border-color: rgba(251, 191, 36, 0.45);
-      box-shadow: 0 8px 24px -10px rgba(251, 191, 36, 0.28);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.3) 0%, rgba(180, 83, 9, 0.14) 100%);
+      border-color: rgba(251, 191, 36, 0.7);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.22), 0 12px 32px -8px rgba(245, 158, 11, 0.42);
     }
-    .tone-uncertain::before { background: #fbbf24; }
+    .tone-uncertain::before { background: #f59e0b; }
     .tone-alert {
-      background: linear-gradient(135deg, rgba(220, 38, 38, 0.28) 0%, rgba(153, 27, 27, 0.12) 100%);
-      border-color: rgba(248, 113, 113, 0.5);
-      box-shadow: 0 8px 26px -10px rgba(248, 113, 113, 0.38);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.32) 0%, rgba(153, 27, 27, 0.15) 100%);
+      border-color: rgba(248, 113, 113, 0.72);
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.24), 0 12px 34px -8px rgba(239, 68, 68, 0.48);
     }
-    .tone-alert::before { background: #f87171; }
+    .tone-alert::before { background: #ef4444; }
 
     .verdict-row {
-      display: flex; align-items: flex-start; gap: 11px;
+      display: flex; align-items: flex-start; gap: 12px;
     }
     .verdict-icon {
-      width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+      width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
       display: inline-flex; align-items: center; justify-content: center;
+      color: #ffffff;
     }
-    .tone-neutral .verdict-icon { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
-    .tone-uncertain .verdict-icon { background: rgba(251, 191, 36, 0.2); color: #fcd34d; }
-    .tone-alert .verdict-icon { background: rgba(248, 113, 113, 0.22); color: #fca5a5; }
+    .tone-neutral .verdict-icon {
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.48);
+    }
+    .tone-uncertain .verdict-icon {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.48);
+    }
+    .tone-alert .verdict-icon {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.5);
+    }
 
     .verdict-body { min-width: 0; flex: 1; }
     .verdict-title {
-      font-size: 16px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 4px; line-height: 1.28;
+      font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 5px; line-height: 1.26;
+      color: #ffffff;
     }
-    .tone-neutral .verdict-title { color: #e0f2fe; }
-    .tone-uncertain .verdict-title { color: #fef3c7; }
-    .tone-alert .verdict-title { color: #fee2e2; }
+    .tone-neutral .verdict-title { color: #ecfdf5; }
+    .tone-uncertain .verdict-title { color: #fffbeb; }
+    .tone-alert .verdict-title { color: #fef2f2; }
 
     .verdict-sub {
-      font-size: 11.5px; line-height: 1.45; color: #cbd5e1; margin: 0;
+      font-size: 11.8px; line-height: 1.45; color: #e2e8f0; margin: 0;
     }
 
     /* Collapsible Technical Details (Dark) */
