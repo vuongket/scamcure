@@ -1,18 +1,19 @@
 /**
- * ScamCure Chrome Extension — In-Page Crop Selector & Preview Modal (Shadow DOM + Canvas Preview).
+ * ScamCure Chrome Extension — Minimalist In-Page Crop Selector & Result Modal (Shadow DOM + Canvas).
  *
- * Miễn nhiễm 100% với Content-Security-Policy (`img-src`) của mọi trang web (Google Images, Facebook, GitHub...):
- * - Việc giải mã & cắt ảnh thực hiện hoàn toàn trong Background Service Worker bằng `OffscreenCanvas`.
- * - Hình xem trước (Preview) được vẽ trực tiếp bằng `putImageData` lên thẻ `<canvas>`, không dùng `<img src="data:...">`.
+ * - Giải mã & cắt ảnh trên RAM trong Background Service Worker (`OffscreenCanvas`), miễn nhiễm CSP `img-src`.
+ * - Giao diện tối giản đồng bộ Web UI: hiển thị kết luận trực quan 3 mức cho người dùng phổ thông;
+ *   toàn bộ thông số mô hình riêng lẻ (`UFD`, `NPR`, `CLIP_LP`) được gói gọn trong mục "Chi tiết kỹ thuật".
  */
 
 (() => {
   const HOST_ID = "__scamcure_ext_host__";
+  const LABEL_AI_SIGNAL = "Có dấu hiệu ảnh AI";
+  const LABEL_UNCERTAIN = "Chưa đủ cơ sở kết luận";
+  const LABEL_NO_AI_SIGNAL = "Chưa phát hiện dấu hiệu AI theo mô hình này";
 
   const existing = document.getElementById(HOST_ID);
-  if (existing) {
-    existing.remove();
-  }
+  if (existing) existing.remove();
 
   const host = document.createElement("div");
   host.id = HOST_ID;
@@ -27,104 +28,196 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     .overlay {
       position: fixed; inset: 0; cursor: crosshair; user-select: none;
-      background: rgba(15, 23, 42, 0.32);
+      background: rgba(15, 23, 42, 0.34);
     }
     .hint-bar {
-      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-      background: #0f172a; color: #f8fafc; padding: 10px 16px; border-radius: 999px;
-      font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      color: #f8fafc; padding: 9px 14px 9px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 500;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       display: flex; align-items: center; gap: 12px; z-index: 2;
     }
     .hint-btn {
-      background: #334155; color: #fff; border: none; border-radius: 999px;
-      padding: 4px 10px; font-size: 12px; cursor: pointer;
+      background: rgba(255, 255, 255, 0.14); color: #fff; border: none; border-radius: 999px;
+      padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .hint-btn:hover { background: #475569; }
+    .hint-btn:hover { background: rgba(255, 255, 255, 0.24); }
     .sel-box {
-      position: fixed; border: 2px solid #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.42);
+      position: fixed; border: 2px solid #38bdf8; border-radius: 4px;
+      background: rgba(56, 189, 248, 0.1);
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.44);
       display: none; pointer-events: none;
     }
     .sel-size {
       position: absolute; bottom: -26px; left: 0;
-      background: #0284c7; color: #fff; font-size: 11px; font-weight: 600;
-      padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+      background: #0f62a5; color: #fff; font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 6px; white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translate3d(0, -8px, 0) scale(0.985); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes scanSweep {
+      0% { transform: translateY(-100%); }
+      50% { transform: translateY(100%); }
+      100% { transform: translateY(-100%); }
     }
     .panel-wrap {
-      position: fixed; top: 16px; right: 16px; width: 410px; max-width: calc(100vw - 32px);
+      position: fixed; top: 16px; right: 16px; width: 380px; max-width: calc(100vw - 32px);
       max-height: calc(100vh - 32px); overflow-y: auto;
-      background: #ffffff; color: #0f172a; border-radius: 14px;
-      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.32); border: 1px solid #cbd5e1;
-      padding: 16px; z-index: 3;
+      background: #ffffff; color: #0f172a; border-radius: 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), 0 20px 48px -12px rgba(15, 23, 42, 0.28);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      padding: 14px; z-index: 3;
+      animation: popIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .panel-header {
       display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 12px;
     }
-    .panel-title { font-size: 14px; font-weight: 700; color: #0f172a; }
+    .brand-row { display: flex; align-items: center; gap: 8px; }
+    .brand-badge {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(180deg, #1676b8 0%, #0e5a94 100%);
+      color: #fff; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .panel-title { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; color: #0f172a; }
     .close-btn {
-      background: transparent; border: none; font-size: 18px; line-height: 1;
-      color: #64748b; cursor: pointer; padding: 2px 6px; border-radius: 6px;
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: #64748b; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .close-btn:hover { background: #f1f5f9; color: #0f172a; }
-    .preview-box {
-      background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px;
-      padding: 8px; text-align: center; margin-bottom: 10px;
+    .preview-stage {
+      position: relative; background: #f3f4f6; border-radius: 12px; overflow: hidden;
+      padding: 8px; text-align: center; border: 1px solid rgba(15, 23, 42, 0.06);
     }
-    .preview-box canvas {
-      max-width: 100%; height: auto; border-radius: 6px;
-      display: inline-block; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    .preview-stage canvas {
+      max-width: 100%; max-height: 210px; width: auto; height: auto;
+      border-radius: 8px; display: inline-block; vertical-align: middle;
     }
-    .meta-line { font-size: 11.5px; color: #475569; margin-top: 6px; }
-    .privacy-note {
-      background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1;
-      font-size: 11.5px; line-height: 1.45; padding: 8px 10px; border-radius: 8px;
-      margin-bottom: 10px;
+    .scan-beam {
+      position: absolute; inset: 0; opacity: 0; pointer-events: none;
+      background: linear-gradient(180deg, transparent 0%, rgba(15, 98, 165, 0.08) 42%, rgba(15, 98, 165, 0.32) 50%, rgba(15, 98, 165, 0.08) 58%, transparent 100%);
+      transform: translateY(-100%);
     }
-    .btn-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .preview-stage.is-scanning .scan-beam {
+      opacity: 1; animation: scanSweep 1.5s ease-in-out infinite;
+    }
+    .meta-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; color: #64748b; margin: 8px 2px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .privacy-chip {
+      background: #edf5fc; color: #0f62a5; font-weight: 600;
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px;
+    }
+    .btn-row { display: flex; gap: 6px; margin-bottom: 6px; }
     .btn {
-      flex: 1; padding: 9px 12px; border-radius: 8px; border: 1px solid transparent;
+      flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid transparent;
       font-size: 12.5px; font-weight: 600; cursor: pointer; text-align: center;
+      transition: background-color 0.15s ease, transform 0.1s ease;
     }
-    .btn-primary { background: #0284c7; color: #fff; }
-    .btn-primary:hover { background: #0369a1; }
-    .btn-primary:disabled { background: #94a3b8; cursor: wait; }
-    .btn-secondary { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
-    .btn-secondary:hover { background: #e2e8f0; }
-    .verdict-banner {
-      padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
-      margin: 10px 0; line-height: 1.4;
+    .btn:active:not(:disabled) { transform: scale(0.985); }
+    .btn-primary {
+      background: linear-gradient(180deg, #1676b8 0%, #0e5a94 100%);
+      color: #fff; border-color: #0c5287;
+      box-shadow: 0 2px 8px -2px rgba(15, 98, 165, 0.35);
     }
-    .tone-ai { background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; }
-    .tone-uncertain { background: #f1f5f9; border: 1px solid #64748b; color: #1e293b; }
-    .tone-nosignal { background: #f0fdfa; border: 1px solid #5eead4; color: #115e59; }
-    .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #136ba8 0%, #0b4e82 100%); }
+    .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+    .btn-secondary {
+      background: #ffffff; color: #334155; border-color: rgba(15, 23, 42, 0.14);
+      padding: 7px 10px; font-size: 12px;
+    }
+    .btn-secondary:hover { background: #f8fafc; }
+
+    /* Minimalist 3-Level Verdict Card */
+    .verdict-card {
+      margin-top: 10px; padding: 12px; border-radius: 14px;
+      border: 1px solid transparent; position: relative; overflow: hidden;
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .verdict-card::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;
+    }
+    .tone-neutral { background: #f2f8fd; border-color: #c5dff3; }
+    .tone-neutral::before { background: #0f62a5; }
+    .tone-uncertain { background: #fffbf0; border-color: #f3d796; }
+    .tone-uncertain::before { background: #9a5b13; }
+    .tone-alert { background: #fef4f2; border-color: #f1beb3; }
+    .tone-alert::before { background: #b43c23; }
+
+    .verdict-eyebrow {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #64748b;
+    }
+    .verdict-title {
+      font-size: 14px; font-weight: 700; color: #0f172a; margin: 2px 0 8px; line-height: 1.3;
+    }
+
+    .level-meter {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
+    }
+    .m-step { display: flex; flex-direction: column; gap: 3px; opacity: 0.36; }
+    .m-step.active { opacity: 1; }
+    .m-bar { height: 6px; border-radius: 999px; background: #cbd5e1; }
+    .m-step.active[data-t="neutral"] .m-bar { background: #0f62a5; }
+    .m-step.active[data-t="uncertain"] .m-bar { background: #9a5b13; }
+    .m-step.active[data-t="alert"] .m-bar { background: #b43c23; }
+    .m-lbl { font-size: 10px; font-weight: 600; color: #475569; line-height: 1.2; }
+    .m-step.active[data-t="neutral"] .m-lbl { color: #0f62a5; font-weight: 700; }
+    .m-step.active[data-t="uncertain"] .m-lbl { color: #9a5b13; font-weight: 700; }
+    .m-step.active[data-t="alert"] .m-lbl { color: #b43c23; font-weight: 700; }
+
+    .verdict-explain {
+      font-size: 12px; line-height: 1.48; color: #1e293b; margin: 0 0 8px;
+    }
+    .guardrail-mini {
+      font-size: 10.8px; line-height: 1.42; color: #475569;
+      background: rgba(255, 255, 255, 0.78); padding: 6px 8px; border-radius: 8px;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    /* Collapsible Technical Details (Hidden by default) */
+    .tech-details {
+      margin-top: 8px; border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 12px; background: #fafbfc; overflow: hidden;
+    }
+    .tech-details summary {
+      list-style: none; cursor: pointer; padding: 9px 11px;
+      font-size: 11.5px; font-weight: 600; color: #334155;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .tech-details summary::-webkit-details-marker { display: none; }
+    .tech-details summary::after { content: "▾"; font-size: 12px; color: #64748b; }
+    .tech-details[open] summary::after { transform: rotate(180deg); }
+    .tech-body { padding: 0 10px 10px; border-top: 1px solid rgba(15, 23, 42, 0.07); }
+    .tech-note { font-size: 10.5px; color: #64748b; margin: 7px 0; }
+    .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
     .model-card {
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;
-      font-size: 11.5px; line-height: 1.45;
+      background: #ffffff; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 8px;
+      padding: 7px 8px; font-size: 10.8px; line-height: 1.4;
     }
-    .model-name { font-weight: 700; color: #0f172a; margin-bottom: 3px; }
+    .model-card.exp { grid-column: 1 / -1; border-style: dashed; border-color: #93c5fd; background: #f5fafe; }
+    .model-name { font-weight: 700; color: #0f172a; margin-bottom: 2px; }
     .latency-bar {
-      font-size: 11.5px; color: #334155; background: #f8fafc;
-      border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px; margin-bottom: 10px;
+      font-size: 10.5px; color: #475569; background: #f1f5f9;
+      border-radius: 7px; padding: 5px 8px; font-variant-numeric: tabular-nums;
     }
-    .warn-box {
-      background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12;
-      font-size: 11.2px; line-height: 1.45; padding: 9px 10px; border-radius: 8px;
-    }
-    .warn-box ul { margin: 4px 0 0 16px; padding: 0; }
-    .warn-box li { margin-bottom: 3px; }
     .err-box {
-      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
-      font-size: 12px; line-height: 1.45; padding: 9px 10px; border-radius: 8px; margin-top: 8px;
+      background: #fef4f2; border: 1px solid #f1beb3; color: #9a3412;
+      font-size: 12px; line-height: 1.45; padding: 9px 10px; border-radius: 10px; margin-top: 8px;
     }
     .backup-link {
-      display: block; text-align: center; font-size: 11.5px; color: #0284c7;
-      text-decoration: none; margin-top: 8px; font-weight: 500;
+      display: block; text-align: center; font-size: 11px; color: #0f62a5;
+      text-decoration: none; margin-top: 9px; font-weight: 600;
     }
     .backup-link:hover { text-decoration: underline; }
   `;
@@ -159,17 +252,6 @@
     });
   }
 
-  function verdictToneClass(text) {
-    const s = String(text || "");
-    if (s.includes("Có dấu hiệu ảnh AI")) {
-      return "tone-ai";
-    }
-    if (s.includes("Bất đồng") || s.includes("Chưa đủ cơ sở kết luận")) {
-      return "tone-uncertain";
-    }
-    return "tone-nosignal";
-  }
-
   function escapeHtml(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -187,9 +269,46 @@
       arr[i] = binStr.charCodeAt(i);
     }
     const imgData = new ImageData(arr, width, height);
-    const ctx = canvas.getContext("2d");
-    ctx.putImageData(imgData, 0, 0);
+    canvas.getContext("2d").putImageData(imgData, 0, 0);
   }
+
+  function buildSimpleVerdict(modelsObj) {
+    const keys = Object.keys(modelsObj || {});
+    const verdicts = keys.map((k) => modelsObj[k].verdict);
+    const uniq = [...new Set(verdicts)];
+
+    if (uniq.length === 1) {
+      const v = uniq[0];
+      if (v === LABEL_AI_SIGNAL) {
+        return {
+          tone: "alert",
+          title: LABEL_AI_SIGNAL,
+          explain: "Vùng ảnh này có dấu hiệu giống ảnh tạo bằng AI. Hãy bình tĩnh xác minh lại qua người thân trước khi tin tưởng.",
+        };
+      }
+      if (v === LABEL_UNCERTAIN) {
+        return {
+          tone: "uncertain",
+          title: LABEL_UNCERTAIN,
+          explain: "Vùng ảnh chưa đủ rõ để kết luận (ảnh chụp màn hình thường bị nén). Không nên vội tin chỉ dựa vào kết quả này.",
+        };
+      }
+      return {
+        tone: "neutral",
+        title: LABEL_NO_AI_SIGNAL,
+        explain: "Máy chưa thấy dấu hiệu ảnh AI trên vùng cắt này — nhưng vẫn cần cảnh giác vì ảnh AI mới hoặc ảnh chụp màn hình có thể bị bỏ sót.",
+      };
+    }
+
+    return {
+      tone: "uncertain",
+      title: LABEL_UNCERTAIN,
+      explain: "Các bộ kiểm tra chưa cho cùng một nhận định trên vùng ảnh này. Hãy thận trọng xác minh thêm qua kênh tin cậy.",
+    };
+  }
+
+  const SHIELD_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"/><path d="M9.2 12.2L11.1 14.1L15.2 9.9" stroke-linecap="round"/></svg>`;
+  const CLOSE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
 
   function startSelectionMode() {
     try {
@@ -209,7 +328,7 @@
     const hint = document.createElement("div");
     hint.className = "hint-bar";
     hint.innerHTML = `
-      <span>Kéo chuột khoanh vùng bức ảnh cần kiểm tra (chỉ gửi vùng đã chọn)</span>
+      <span>Kéo chuột khoanh đúng vùng ảnh cần kiểm tra</span>
       <button class="hint-btn" type="button">Hủy (Esc)</button>
     `;
     hint.querySelector("button").addEventListener("click", discardPendingAndDestroy);
@@ -268,26 +387,13 @@
       await waitCleanPaint();
 
       chrome.runtime.sendMessage(
-        {
-          type: "SCAMCURE_CAPTURE_AND_CROP",
-          cssRect: rect,
-          viewportW,
-          viewportH,
-          dpr,
-        },
+        { type: "SCAMCURE_CAPTURE_AND_CROP", cssRect: rect, viewportW, viewportH, dpr },
         (resp) => {
           if (!resp || !resp.ok) {
-            renderErrorPanel(
-              (resp && resp.error) || "Không thể chụp và cắt vùng hiển thị của tab hiện tại."
-            );
+            renderErrorPanel((resp && resp.error) || "Không thể chụp vùng hiển thị trên trang này.");
             return;
           }
-          renderPreviewAndAnalyzePanel(
-            resp.cropMeta,
-            resp.thumbWidth,
-            resp.thumbHeight,
-            resp.thumbRgbaB64
-          );
+          renderPreviewAndAnalyzePanel(resp.cropMeta, resp.thumbWidth, resp.thumbHeight, resp.thumbRgbaB64);
         }
       );
     });
@@ -306,8 +412,11 @@
     root.innerHTML = `
       <div class="panel-wrap">
         <div class="panel-header">
-          <div class="panel-title">ScamCure — Kiểm tra vùng ảnh (Prototype)</div>
-          <button class="close-btn" type="button" title="Đóng">×</button>
+          <div class="brand-row">
+            <span class="brand-badge">${SHIELD_SVG}</span>
+            <span class="panel-title">ScamCure</span>
+          </div>
+          <button class="close-btn" type="button" title="Đóng">${CLOSE_SVG}</button>
         </div>
         <div class="err-box">${escapeHtml(errMsg)}</div>
         <div class="btn-row" style="margin-top: 10px;">
@@ -323,126 +432,133 @@
 
   function renderPreviewAndAnalyzePanel(cropMeta, thumbWidth, thumbHeight, thumbRgbaB64) {
     switchHostToCornerCard();
-    const kb = (cropMeta.approx_bytes / 1024).toFixed(1);
+    const kb = Math.max(1, Math.round(cropMeta.approx_bytes / 1024));
 
     root.innerHTML = `
       <div class="panel-wrap">
         <div class="panel-header">
-          <div class="panel-title">ScamCure — Xem trước vùng ảnh đã chọn</div>
-          <button class="close-btn" type="button" title="Đóng & xóa ảnh tạm">×</button>
-        </div>
-        <div class="preview-box">
-          <canvas id="sc-preview-canvas"></canvas>
-          <div class="meta-line">
-            Kích thước vùng cắt: <strong>${cropMeta.crop_width_px} × ${cropMeta.crop_height_px} px</strong>
-            (~${kb} KB PNG | tỉ lệ DPR/Zoom: ${cropMeta.effective_capture_scale_x}x)
+          <div class="brand-row">
+            <span class="brand-badge">${SHIELD_SVG}</span>
+            <span class="panel-title">ScamCure</span>
           </div>
+          <button class="close-btn" type="button" title="Đóng & xóa ảnh tạm">${CLOSE_SVG}</button>
         </div>
-        <div class="privacy-note">
-          <strong>Quyền riêng tư:</strong> Chỉ đúng vùng ảnh xem trước ở trên được gửi tới ScamCure API khi bạn bấm nút gửi bên dưới
-          (không gửi toàn trang web; server xử lý trên RAM và <strong>không lưu ảnh</strong>).
+
+        <div id="sc-preview-stage" class="preview-stage">
+          <canvas id="sc-preview-canvas"></canvas>
+          <div class="scan-beam"></div>
+        </div>
+
+        <div class="meta-strip">
+          <span>${cropMeta.crop_width_px} × ${cropMeta.crop_height_px} px · ${kb} KB</span>
+          <span class="privacy-chip">Chỉ gửi vùng cắt · Không lưu ảnh</span>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="sc-send-btn" type="button">Kiểm tra vùng ảnh này</button>
         </div>
         <div class="btn-row">
-          <button class="btn btn-primary" id="sc-send-btn" type="button">Gửi vùng ảnh này tới ScamCure API</button>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-secondary" id="sc-reselect-btn" type="button">Khoanh lại vùng khác</button>
-          <button class="btn btn-secondary" id="sc-cancel-btn" type="button">Hủy & Xóa ảnh tạm</button>
+          <button class="btn btn-secondary" id="sc-reselect-btn" type="button">Khoanh lại</button>
+          <button class="btn btn-secondary" id="sc-cancel-btn" type="button">Hủy</button>
         </div>
         <div id="sc-result-slot"></div>
       </div>
     `;
 
-    const previewCanvas = root.querySelector("#sc-preview-canvas");
-    paintRgbaBase64ToCanvas(previewCanvas, thumbWidth, thumbHeight, thumbRgbaB64);
+    paintRgbaBase64ToCanvas(root.querySelector("#sc-preview-canvas"), thumbWidth, thumbHeight, thumbRgbaB64);
 
     root.querySelector(".close-btn").addEventListener("click", discardPendingAndDestroy);
     root.querySelector("#sc-cancel-btn").addEventListener("click", discardPendingAndDestroy);
     root.querySelector("#sc-reselect-btn").addEventListener("click", startSelectionMode);
 
+    const previewStage = root.querySelector("#sc-preview-stage");
     const sendBtn = root.querySelector("#sc-send-btn");
     const resultSlot = root.querySelector("#sc-result-slot");
 
     sendBtn.addEventListener("click", () => {
       sendBtn.disabled = true;
-      sendBtn.textContent = "Đang gửi & phân tích (UFD + NPR)...";
+      sendBtn.textContent = "Đang kiểm tra...";
+      previewStage.classList.add("is-scanning");
       resultSlot.innerHTML = "";
       const tClientStart = performance.now();
 
-      chrome.runtime.sendMessage(
-        { type: "SCAMCURE_ANALYZE_CROP" },
-        (resp) => {
-          const clientE2eMs = Math.round(performance.now() - tClientStart);
-          sendBtn.disabled = false;
-          sendBtn.textContent = "Gửi kiểm tra lại vùng ảnh này";
+      chrome.runtime.sendMessage({ type: "SCAMCURE_ANALYZE_CROP" }, (resp) => {
+        const clientE2eMs = Math.round(performance.now() - tClientStart);
+        previewStage.classList.remove("is-scanning");
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Kiểm tra lại";
 
-          if (!resp || !resp.ok || !resp.result) {
-            resultSlot.innerHTML = `<div class="err-box">${escapeHtml(
-              (resp && resp.error) || "Không nhận được phản hồi hợp lệ từ ScamCure API."
-            )}</div>`;
-            return;
-          }
-
-          const r = resp.result;
-          const ufd = r.models && r.models.UFD;
-          const npr = r.models && r.models.NPR;
-          const clipLp = r.models && r.models.CLIP_LP;
-          const tone = verdictToneClass(r.consensus);
-
-          const modelCardHtml = (m, title, fullSpan = false) => {
-            if (!m) {
-              return `<div class="model-card"><div class="model-name">${escapeHtml(title)}</div><div>Không bật</div></div>`;
-            }
-            const spanStyle = fullSpan
-              ? "grid-column: 1 / -1; border-color: #38bdf8; background: #f0f9ff;"
-              : "";
-            const noteHtml = m.training_note
-              ? `<div style="color:#0369a1;font-size:10.3px;margin-top:2px;">${escapeHtml(m.training_note)}</div>`
-              : "";
-            return `
-              <div class="model-card" style="${spanStyle}">
-                <div class="model-name">${escapeHtml(title)} (${escapeHtml(m.device)})</div>
-                <div><strong>Kết luận:</strong> ${escapeHtml(m.verdict)}</div>
-                <div><strong>Điểm nghi ngờ:</strong> <code>${Number(m.score).toFixed(6)}</code></div>
-                <div style="color:#64748b;font-size:10.5px;">Ngưỡng: [${Number(m.thresholds.low).toFixed(4)}, ${Number(m.thresholds.high).toFixed(4)}]</div>
-                <div style="color:#475569;font-size:10.5px;">Model time: ${Number(m.model_latency_ms).toFixed(1)} ms</div>
-                ${noteHtml}
-              </div>
-            `;
-          };
-
-          const clipLpBlock = clipLp
-            ? modelCardHtml(clipLp, "🧪 CLIP_LP (Thử nghiệm Đa nguồn & Crop)", true)
-            : "";
-
-          resultSlot.innerHTML = `
-            <div class="verdict-banner ${tone}">
-              ${escapeHtml(r.consensus)}
-            </div>
-            <div class="model-grid">
-              ${clipLpBlock}
-              ${modelCardHtml(ufd, "UFD gốc (ProGAN)")}
-              ${modelCardHtml(npr, "NPR gốc (Pixel 2x2)")}
-            </div>
-            <div class="latency-bar">
-              <strong>Độ trễ thực tế yêu cầu này:</strong> Toàn trình Extension = <strong>${clientE2eMs} ms</strong>
-              (Server xử lý: <strong>${Number(r.server_total_ms).toFixed(1)} ms</strong> | Lưu ảnh trên server: <code>Không</code>)
-            </div>
-            <div class="warn-box">
-              <strong>⚠️ Giới hạn bắt buộc khi đọc kết quả:</strong>
-              <ul>
-                <li><strong>Điểm nghi ngờ</strong> không phải xác suất đã hiệu chỉnh.</li>
-                <li><em>"Chưa phát hiện dấu hiệu AI theo mô hình này"</em> <strong>không xác nhận ảnh thật hay giao dịch an toàn</strong> (ảnh vẫn có thể do AI tạo/chỉnh sửa).</li>
-                <li><em>"Có dấu hiệu ảnh AI"</em> <strong>không tự đồng nghĩa cá nhân hay giao dịch là lừa đảo</strong>.</li>
-                <li>Ảnh chụp vùng màn hình (<code>screenshot/crop</code>) đã biến đổi tín hiệu so với file gốc, và mô hình chưa kiểm chứng đầy đủ trên nguồn sinh mới (ChatGPT, Gemini...).</li>
-              </ul>
-            </div>
-            <a class="backup-link" href="${escapeHtml(r.api_url)}" target="_blank" rel="noopener noreferrer">
-              Mở giao diện Web Gradio đầy đủ (Demo dự phòng & tải file gốc) ↗
-            </a>
-          `;
+        if (!resp || !resp.ok || !resp.result) {
+          resultSlot.innerHTML = `<div class="err-box">${escapeHtml(
+            (resp && resp.error) || "Không nhận được phản hồi từ máy chủ ScamCure."
+          )}</div>`;
+          return;
         }
-      );
+
+        const r = resp.result;
+        const models = r.models || {};
+        const vm = buildSimpleVerdict(models);
+
+        const modelCardHtml = (m, title, isExp = false) => {
+          if (!m) return "";
+          return `
+            <div class="model-card${isExp ? " exp" : ""}">
+              <div class="model-name">${escapeHtml(title)} (${escapeHtml(m.device)})</div>
+              <div>${escapeHtml(m.verdict)}</div>
+              <div>Điểm nghi ngờ: <strong>${Number(m.score).toFixed(6)}</strong></div>
+              <div style="color:#64748b;font-size:10px;">Ngưỡng: [${Number(m.thresholds.low).toFixed(4)}, ${Number(m.thresholds.high).toFixed(4)}] · ${Number(m.model_latency_ms).toFixed(1)} ms</div>
+            </div>
+          `;
+        };
+
+        const cleanBase = String(r.api_url || "").replace(/\/+$/, "");
+
+        resultSlot.innerHTML = `
+          <div class="verdict-card tone-${vm.tone}">
+            <div class="verdict-eyebrow">KẾT QUẢ KIỂM TRA</div>
+            <div class="verdict-title">${escapeHtml(vm.title)}</div>
+
+            <div class="level-meter">
+              <div class="m-step${vm.tone === "neutral" ? " active" : ""}" data-t="neutral">
+                <span class="m-bar"></span>
+                <span class="m-lbl">Chưa thấy AI</span>
+              </div>
+              <div class="m-step${vm.tone === "uncertain" ? " active" : ""}" data-t="uncertain">
+                <span class="m-bar"></span>
+                <span class="m-lbl">Chưa đủ cơ sở</span>
+              </div>
+              <div class="m-step${vm.tone === "alert" ? " active" : ""}" data-t="alert">
+                <span class="m-bar"></span>
+                <span class="m-lbl">Có dấu hiệu AI</span>
+              </div>
+            </div>
+
+            <p class="verdict-explain">${escapeHtml(vm.explain)}</p>
+            <div class="guardrail-mini">
+              Chỉ để tham khảo — <strong>không khẳng định ảnh thật/an toàn</strong> và <strong>không tự kết luận lừa đảo</strong>. Ảnh chụp màn hình có thể làm giảm độ chính xác.
+            </div>
+          </div>
+
+          <details class="tech-details">
+            <summary>Chi tiết kỹ thuật (Dành cho chuyên môn)</summary>
+            <div class="tech-body">
+              <div class="tech-note">Con số đầu ra là <strong>Điểm nghi ngờ</strong>, không phải xác suất (%).</div>
+              <div class="model-grid">
+                ${modelCardHtml(models.CLIP_LP, "CLIP_LP (Thử nghiệm đa nguồn)", true)}
+                ${modelCardHtml(models.UFD, "UFD (Mô hình nền)")}
+                ${modelCardHtml(models.NPR, "NPR (Mô hình nền)")}
+              </div>
+              <div class="latency-bar">
+                Toàn trình: <strong>${clientE2eMs} ms</strong> · Server: <strong>${Number(r.server_total_ms).toFixed(1)} ms</strong> · Lưu ảnh: Không
+              </div>
+            </div>
+          </details>
+
+          <a class="backup-link" href="${escapeHtml(cleanBase)}/ui/" target="_blank" rel="noopener noreferrer">
+            Mở giao diện Web ScamCure đầy đủ ↗
+          </a>
+        `;
+      });
     });
   }
 

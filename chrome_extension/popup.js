@@ -3,6 +3,8 @@ const DEFAULT_API_URL = "http://127.0.0.1:7860";
 const urlInput = document.getElementById("api-url-input");
 const saveCheckBtn = document.getElementById("save-check-btn");
 const healthStatus = document.getElementById("health-status");
+const healthPill = document.getElementById("health-pill");
+const serverDetails = document.getElementById("server-details");
 const startCropBtn = document.getElementById("start-crop-btn");
 const openGradioLink = document.getElementById("open-gradio-link");
 const lastSessionBox = document.getElementById("last-session-box");
@@ -10,7 +12,12 @@ const lastSessionContent = document.getElementById("last-session-content");
 const clearSessionBtn = document.getElementById("clear-session-btn");
 
 function normalizeUrl(raw) {
-  return String(raw || "").trim().replace(/\/+$/, "") || DEFAULT_API_URL;
+  return (
+    String(raw || "")
+      .trim()
+      .replace(/\/+$/, "")
+      .replace(/\/ui(\/index\.html)?$/i, "") || DEFAULT_API_URL
+  );
 }
 
 function escapeHtml(str) {
@@ -22,22 +29,28 @@ function escapeHtml(str) {
 }
 
 function checkApiHealth(targetUrl) {
+  healthPill.className = "status-pill";
+  healthPill.textContent = "Kết nối...";
   healthStatus.className = "status-text";
-  healthStatus.textContent = "Đang kiểm tra kết nối tới server...";
+  healthStatus.textContent = "Đang kiểm tra kết nối...";
+
   chrome.runtime.sendMessage(
     { type: "SCAMCURE_CHECK_HEALTH", apiUrl: targetUrl },
     (resp) => {
       if (!resp || !resp.ok) {
+        healthPill.className = "status-pill err";
+        healthPill.textContent = "Chưa kết nối";
         healthStatus.className = "status-text status-err";
         healthStatus.textContent =
-          (resp && resp.error) || "Không kết nối được tới ScamCure API.";
+          (resp && resp.error) || "Không kết nối được máy chủ ScamCure.";
+        serverDetails.open = true;
         return;
       }
-      const models = Object.entries(resp.health.active_models || {})
-        .map(([k, v]) => `${k} (${v.device})`)
-        .join(", ");
+      const nModels = Object.keys(resp.health.active_models || {}).length;
+      healthPill.className = "status-pill ok";
+      healthPill.textContent = nModels ? `Sẵn sàng (${nModels})` : "Sẵn sàng";
       healthStatus.className = "status-text status-ok";
-      healthStatus.textContent = `Đã kết nối (${resp.pingMs} ms) — Mô hình: ${models} | Không lưu ảnh`;
+      healthStatus.textContent = `Đã kết nối (${resp.pingMs} ms) · Không lưu ảnh`;
     }
   );
 }
@@ -46,7 +59,7 @@ async function initPopup() {
   const stored = await chrome.storage.local.get(["scamcureApiUrl"]);
   const currentUrl = normalizeUrl(stored.scamcureApiUrl || DEFAULT_API_URL);
   urlInput.value = currentUrl;
-  openGradioLink.href = currentUrl;
+  openGradioLink.href = `${currentUrl}/ui/`;
   checkApiHealth(currentUrl);
 
   if (chrome.storage && chrome.storage.session) {
@@ -54,15 +67,9 @@ async function initPopup() {
     const s = sess.scamcureLastSession;
     if (s) {
       lastSessionBox.classList.remove("hidden");
-      const ufd = s.models && s.models.UFD;
-      const npr = s.models && s.models.NPR;
-      const clipLp = s.models && s.models.CLIP_LP;
       lastSessionContent.innerHTML = `
         <div><strong>${escapeHtml(s.consensus)}</strong></div>
-        ${clipLp ? `<div>• <strong>CLIP_LP (Đa nguồn):</strong> <code>${Number(clipLp.score).toFixed(6)}</code></div>` : ""}
-        ${ufd ? `<div>• UFD (ProGAN): <code>${Number(ufd.score).toFixed(6)}</code></div>` : ""}
-        ${npr ? `<div>• NPR (Pixel): <code>${Number(npr.score).toFixed(6)}</code></div>` : ""}
-        <div style="color:#64748b;font-size:10.5px;">Vùng cắt: ${s.image_size.width}×${s.image_size.height}px | Phản hồi API: ${s.sw_roundtrip_ms} ms</div>
+        <div style="color:#64748b;font-size:10.5px;margin-top:2px;">Vùng cắt: ${s.image_size.width}×${s.image_size.height} px · ${s.sw_roundtrip_ms} ms</div>
       `;
     }
   }
@@ -71,7 +78,7 @@ async function initPopup() {
 saveCheckBtn.addEventListener("click", async () => {
   const cleaned = normalizeUrl(urlInput.value);
   urlInput.value = cleaned;
-  openGradioLink.href = cleaned;
+  openGradioLink.href = `${cleaned}/ui/`;
   await chrome.storage.local.set({ scamcureApiUrl: cleaned });
   checkApiHealth(cleaned);
 });
@@ -90,9 +97,10 @@ startCropBtn.addEventListener("click", async () => {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !tab.id || !tab.url || /^(chrome|edge|about|chrome-extension):/i.test(tab.url)) {
+    serverDetails.open = true;
     healthStatus.className = "status-text status-err";
     healthStatus.textContent =
-      "Trình duyệt không cho phép chụp trên trang hệ thống (chrome://). Hãy mở một trang web http/https bất kỳ để khoanh vùng ảnh.";
+      "Hãy mở một trang web bình thường (http/https) để khoanh vùng ảnh.";
     return;
   }
 
@@ -103,8 +111,9 @@ startCropBtn.addEventListener("click", async () => {
     });
     window.close();
   } catch (err) {
+    serverDetails.open = true;
     healthStatus.className = "status-text status-err";
-    healthStatus.textContent = `Không thể mở khung chọn vùng trên trang này: ${err.message || err}`;
+    healthStatus.textContent = `Không mở được khung chọn vùng: ${err.message || err}`;
   }
 });
 

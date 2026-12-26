@@ -2,46 +2,61 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <title>ScamCure — Kiểm Tra Dấu Hiệu Ảnh AI</title>
+  <title>ScamCure</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <div class="header">
-    <div class="title">ScamCure — Prototype Extension</div>
-    <div class="subtitle">Khoanh vùng ảnh → Xem trước crop → Kiểm tra dấu hiệu AI (`UFD` vs `NPR`)</div>
-  </div>
-
-  <div class="section">
-    <label class="label" for="api-url-input">Địa chỉ ScamCure Server (`Gradio / Colab URL`):</label>
-    <div class="url-row">
-      <input id="api-url-input" type="url" placeholder="https://xxxx.gradio.live hoặc http://127.0.0.1:7860" />
-      <button id="save-check-btn" type="button" class="btn-small">Lưu & Kiểm tra</button>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+          <path d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z" />
+          <path d="M9.2 12.2L11.1 14.1L15.2 9.9" stroke-linecap="round" />
+        </svg>
+      </span>
+      <span class="title">ScamCure</span>
     </div>
-    <div id="health-status" class="status-text">Chưa kiểm tra kết nối.</div>
-  </div>
+    <span id="health-pill" class="status-pill">Kết nối...</span>
+  </header>
 
-  <div class="section">
+  <main class="main">
     <button id="start-crop-btn" type="button" class="btn-primary">
-      ✂️ Khoanh vùng ảnh trên tab hiện tại
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+        <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+      </svg>
+      <span>Khoanh vùng ảnh cần kiểm tra</span>
     </button>
-    <div class="privacy-mini">
-      Chỉ chụp khi bạn bấm nút và <strong>chỉ gửi vùng đã chọn</strong> sau khi bạn xem trước. Server không lưu ảnh.
-    </div>
-  </div>
 
-  <div id="last-session-box" class="section hidden">
-    <div class="section-head">
-      <span>Kết quả gần nhất trong phiên (RAM):</span>
-      <button id="clear-session-btn" type="button" class="link-btn">Xóa</button>
-    </div>
-    <div id="last-session-content" class="last-content"></div>
-  </div>
+    <p class="privacy-mini">
+      Chỉ gửi đúng vùng cắt bạn chọn · Không lưu ảnh trên máy chủ.
+    </p>
 
-  <div class="footer">
-    <a id="open-gradio-link" href="http://127.0.0.1:7860" target="_blank" rel="noopener noreferrer">
-      Mở Web Gradio đầy đủ (Demo dự phòng) ↗
+    <div id="last-session-box" class="card hidden">
+      <div class="section-head">
+        <span>Vừa kiểm tra</span>
+        <button id="clear-session-btn" type="button" class="link-btn">Xóa</button>
+      </div>
+      <div id="last-session-content" class="last-content"></div>
+    </div>
+
+    <details id="server-details" class="card settings-details">
+      <summary>Cài đặt máy chủ</summary>
+      <div class="settings-body">
+        <div class="url-row">
+          <input id="api-url-input" type="url" placeholder="https://xxxx.gradio.live" />
+          <button id="save-check-btn" type="button" class="btn-small">Lưu</button>
+        </div>
+        <div id="health-status" class="status-text">Chưa kiểm tra kết nối.</div>
+      </div>
+    </details>
+  </main>
+
+  <footer class="footer">
+    <a id="open-gradio-link" href="http://127.0.0.1:7860/ui/" target="_blank" rel="noopener noreferrer">
+      Mở Web ScamCure đầy đủ ↗
     </a>
-  </div>
+  </footer>
 
   <script src="popup.js"></script>
 </body>
