@@ -335,24 +335,37 @@
 
             <!-- Result Stack -->
             <div id="state-result" class="result-stack hidden" aria-live="polite">
-              <!-- Core Verdict Card -->
+              <!-- Core Verdict Card (Grandparent-Friendly Visual 3-Level Signal) -->
               <article id="verdict-card" class="card verdict-card tone-neutral">
                 <div class="verdict-top">
                   <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true"></div>
                   <div class="verdict-heading-group">
-                    <span class="eyebrow">TÍN HIỆU SƠ BỘ</span>
+                    <span class="eyebrow">KẾT QUẢ KIỂM TRA</span>
                     <h2 id="verdict-title" class="verdict-title">—</h2>
                   </div>
                 </div>
 
-                <div id="verdict-model-pills" class="verdict-pills"></div>
+                <!-- Intuitive 3-Level Visual Signal Bar (No jargon, no % probability) -->
+                <div class="level-meter" role="img" aria-label="Thang 3 mức tín hiệu kiểm tra">
+                  <div id="meter-step-neutral" class="meter-step" data-tone="neutral">
+                    <span class="meter-bar"></span>
+                    <span class="meter-label">Chưa thấy dấu hiệu AI</span>
+                  </div>
+                  <div id="meter-step-uncertain" class="meter-step" data-tone="uncertain">
+                    <span class="meter-bar"></span>
+                    <span class="meter-label">Chưa đủ cơ sở</span>
+                  </div>
+                  <div id="meter-step-alert" class="meter-step" data-tone="alert">
+                    <span class="meter-bar"></span>
+                    <span class="meter-label">Có dấu hiệu AI</span>
+                  </div>
+                </div>
 
                 <p id="verdict-plain-explanation" class="verdict-explanation"></p>
 
-                <!-- Crisp 2-line Mandatory Guardrail -->
+                <!-- Crisp 1-line Mandatory Both-Way Guardrail -->
                 <div class="guardrail-compact">
-                  <span>• Không xác nhận ảnh thật hay giao dịch an toàn; không tự kết luận lừa đảo.</span>
-                  <span>• Con số kỹ thuật bên dưới là <strong>Điểm nghi ngờ</strong>, không phải xác suất (%).</span>
+                  <span>Lưu ý: Kết quả chỉ để tham khảo — <strong>không khẳng định ảnh thật / giao dịch an toàn</strong> và cũng <strong>không tự kết luận lừa đảo</strong>.</span>
                 </div>
 
                 <div class="verdict-footer-actions">
@@ -390,7 +403,7 @@
               <!-- Smooth Click-to-Reveal 2: Technical Details & Social Media Compression Diagnostic -->
               <div id="tech-details" class="card smooth-accordion accordion-card">
                 <button type="button" class="smooth-trigger accordion-summary" aria-expanded="false">
-                  <span id="tech-summary-label">Chi tiết kỹ thuật (Điểm nghi ngờ &amp; Độ trễ)</span>
+                  <span id="tech-summary-label">Chi tiết kỹ thuật (Dành cho chuyên môn)</span>
                   <svg class="summary-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="6 9 12 15 18 9" />
                   </svg>
@@ -398,6 +411,9 @@
                 <div class="smooth-panel">
                   <div class="smooth-panel-inner">
                     <div class="accordion-body">
+                      <p class="tech-score-note">
+                        Con số đầu ra bên dưới là <strong>Điểm nghi ngờ (score)</strong> đối chiếu theo ngưỡng khóa, <strong>không phải xác suất phần trăm (%)</strong>.
+                      </p>
                       <div id="models-grid" class="models-grid"></div>
                       <div id="latency-bar" class="latency-bar"></div>
 

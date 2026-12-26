@@ -1218,40 +1218,80 @@ kbd {
   line-height: 1.3;
 }
 
-.verdict-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.85rem;
+/* Intuitive 3-Level Visual Signal Meter (Zero Jargon, Zero %) */
+.level-meter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
 }
 
-.summary-model-pill {
+.meter-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  opacity: 0.42;
+  transition: opacity 0.25s ease, transform 0.25s var(--ease-spring);
+}
+
+.meter-step.is-active {
+  opacity: 1;
+}
+
+.meter-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.meter-step.is-active[data-tone="neutral"] .meter-bar {
+  background: var(--tone-neutral-accent);
+  box-shadow: 0 0 0 3px rgba(15, 98, 165, 0.16);
+}
+
+.meter-step.is-active[data-tone="uncertain"] .meter-bar {
+  background: var(--tone-uncertain-accent);
+  box-shadow: 0 0 0 3px rgba(154, 91, 19, 0.16);
+}
+
+.meter-step.is-active[data-tone="alert"] .meter-bar {
+  background: var(--tone-alert-accent);
+  box-shadow: 0 0 0 3px rgba(180, 60, 35, 0.16);
+}
+
+.meter-label {
   font-size: 0.76rem;
   font-weight: 600;
-  padding: 0.24rem 0.62rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  line-height: 1.25;
 }
 
-.summary-model-pill.tone-alert {
-  border-color: var(--tone-alert-border);
-  color: var(--tone-alert-accent);
-}
-
-.summary-model-pill.tone-uncertain {
-  border-color: var(--tone-uncertain-border);
-  color: var(--tone-uncertain-accent);
-}
-
-.summary-model-pill.tone-neutral {
-  border-color: var(--tone-neutral-border);
+.meter-step.is-active[data-tone="neutral"] .meter-label {
   color: var(--tone-neutral-accent);
+  font-weight: 700;
+}
+
+.meter-step.is-active[data-tone="uncertain"] .meter-label {
+  color: var(--tone-uncertain-accent);
+  font-weight: 700;
+}
+
+.meter-step.is-active[data-tone="alert"] .meter-label {
+  color: var(--tone-alert-accent);
+  font-weight: 700;
+}
+
+.tech-score-note {
+  margin: 0.85rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
 }
 
 .verdict-explanation {
-  margin: 0.85rem 0 0;
-  font-size: 0.94rem;
+  margin: 0.9rem 0 0;
+  font-size: 0.98rem;
+  line-height: 1.6;
 }
 
 .guardrail-compact {

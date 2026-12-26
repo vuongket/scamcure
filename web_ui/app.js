@@ -64,7 +64,9 @@
     verdictCard: document.getElementById("verdict-card"),
     verdictIcon: document.getElementById("verdict-icon"),
     verdictTitle: document.getElementById("verdict-title"),
-    verdictModelPills: document.getElementById("verdict-model-pills"),
+    meterStepNeutral: document.getElementById("meter-step-neutral"),
+    meterStepUncertain: document.getElementById("meter-step-uncertain"),
+    meterStepAlert: document.getElementById("meter-step-alert"),
     verdictPlainExplanation: document.getElementById("verdict-plain-explanation"),
     btnCopySummary: document.getElementById("btn-copy-summary"),
     actionFeedback: document.getElementById("action-feedback"),
@@ -384,54 +386,51 @@
       if (v === LABEL_AI_SIGNAL) {
         return {
           tone: "alert",
-          icon: "!",
           title: LABEL_AI_SIGNAL,
-          explanation: "Các mô hình ghi nhận tín hiệu nghi ngờ giống ảnh AI. Hãy bình tĩnh xác minh thêm trước khi tin tưởng.",
+          explanation:
+            "Bức ảnh này có dấu hiệu giống ảnh tạo bằng AI. Ông bà khoan vội tin hay chuyển tiền — hãy gọi lại cho người quen bằng số điện thoại cũ để xác minh.",
           guidance: [
-            "Khoan chuyển tiền, không chia sẻ mã OTP hay giấy tờ cá nhân.",
-            "Gọi lại xác minh bằng số điện thoại cũ đã lưu.",
-            "Gửi ảnh và kết quả này cho người thân tin cậy cùng xem.",
+            "Khoan chuyển tiền, không đọc mã OTP hay chụp giấy tờ cá nhân gửi qua mạng.",
+            "Gọi lại trực tiếp bằng số điện thoại cũ đã lưu trong máy để hỏi rõ.",
+            "Gửi bức ảnh này cho con cháu hoặc người thân tin cậy cùng xem giúp.",
           ],
         };
       }
       if (v === LABEL_UNCERTAIN) {
         return {
           tone: "uncertain",
-          icon: "?",
           title: LABEL_UNCERTAIN,
-          explanation: "Tín hiệu nằm ở vùng trung gian (thường gặp khi ảnh bị nén hoặc gửi qua mạng xã hội).",
+          explanation:
+            "Bức ảnh này chưa đủ rõ để máy kết luận (thường do ảnh bị mờ, nén khi gửi qua mạng xã hội). Ông bà không nên vội tin mà hãy hỏi thêm người thân.",
           guidance: [
-            "Không vội tin tưởng hay bác bỏ hoàn toàn chỉ dựa vào kết quả này.",
-            "Thử kiểm tra trên ảnh gốc (chưa chụp lại màn hình) nếu có.",
-            "Xác minh trực tiếp qua cuộc gọi hoặc người thân nếu liên quan đến tiền bạc.",
+            "Chưa vội tin tưởng hay làm theo yêu cầu đi kèm bức ảnh này.",
+            "Nếu có thể, hãy nhờ người gửi cung cấp ảnh gốc rõ nét hơn.",
+            "Hỏi con cháu hoặc gọi xác minh trực tiếp nếu có yêu cầu liên quan tới tiền bạc.",
           ],
         };
       }
       return {
         tone: "neutral",
-        icon: "i",
         title: LABEL_NO_AI_SIGNAL,
-        explanation: "Mô hình hiện tại chưa thấy dấu hiệu AI — nhưng ảnh từ công cụ AI mới vẫn có thể bị bỏ sót.",
+        explanation:
+          "Máy hiện chưa thấy dấu hiệu ảnh AI trên bức ảnh này — nhưng ông bà vẫn cần cẩn thận, vì ảnh AI đời mới vẫn có thể qua mặt được máy.",
         guidance: [
-          "Vẫn cảnh giác nếu đi kèm yêu cầu chuyển tiền gấp hoặc hù dọa.",
-          "Gọi xác minh trực tiếp qua số điện thoại quen thuộc.",
-          "Nhờ người thân kiểm tra cùng nếu bạn còn phân vân.",
+          "Vẫn giữ cảnh giác nếu người gửi giục chuyển tiền gấp, vay mượn bất thường hoặc hù dọa.",
+          "Gọi xác minh trực tiếp qua số điện thoại quen thuộc trước khi làm theo.",
+          "Nhờ người thân xem cùng nếu cảm thấy có điều gì đó bất thường.",
         ],
       };
     }
 
-    const clipLpAi = models.CLIP_LP && models.CLIP_LP.verdict === LABEL_AI_SIGNAL;
     return {
       tone: "uncertain",
-      icon: "⇄",
-      title: "Các mô hình cho tín hiệu khác nhau",
-      explanation: clipLpAi
-        ? "Nhánh thử nghiệm đa nguồn (CLIP_LP) ghi nhận dấu hiệu AI trong khi mô hình nền chưa phát hiện. Hãy thận trọng xác minh thêm."
-        : "Các mô hình chưa thống nhất kết quả trên bức ảnh này. Hãy mở Chi tiết kỹ thuật nếu cần xem từng mô hình.",
+      title: LABEL_UNCERTAIN,
+      explanation:
+        "Các bộ kiểm tra chưa cho ra cùng một nhận định trên bức ảnh này. Để an toàn, ông bà khoan vội tin và hãy xác minh trực tiếp qua người thân.",
       guidance: [
-        "Giữ thái độ thận trọng: chưa vội tin ảnh là thật và cũng chưa kết luận ngay là lừa đảo.",
+        "Coi đây là tình huống cần thận trọng: chưa vội tin ảnh thật và cũng chưa kết luận ngay là lừa đảo.",
         "Không chuyển tiền hay gửi thông tin cá nhân khi chưa gọi xác minh trực tiếp.",
-        "Hỏi thêm người thân tin cậy trước khi quyết định.",
+        "Hỏi thêm con cháu hoặc người thân tin cậy trước khi quyết định.",
       ],
     };
   }
@@ -535,15 +534,10 @@
     els.verdictTitle.textContent = vm.title;
     els.verdictPlainExplanation.textContent = vm.explanation;
 
-    els.verdictModelPills.innerHTML = "";
-    for (const key of modelKeys) {
-      const m = models[key];
-      const pill = document.createElement("span");
-      pill.className = `summary-model-pill tone-${verdictToTone(m.verdict)}`;
-      const tag = key === "CLIP_LP" ? "CLIP_LP*" : key;
-      pill.textContent = `${tag}: ${shortVerdictLabel(m.verdict)}`;
-      els.verdictModelPills.appendChild(pill);
-    }
+    // Highlight active segment on intuitive 3-level visual meter
+    els.meterStepNeutral.classList.toggle("is-active", vm.tone === "neutral");
+    els.meterStepUncertain.classList.toggle("is-active", vm.tone === "uncertain");
+    els.meterStepAlert.classList.toggle("is-active", vm.tone === "alert");
 
     els.guidanceList.innerHTML = "";
     for (const item of vm.guidance) {
@@ -552,7 +546,7 @@
       els.guidanceList.appendChild(li);
     }
 
-    els.techSummaryLabel.textContent = `Chi tiết kỹ thuật (${modelKeys.join(" · ")})`;
+    els.techSummaryLabel.textContent = "Chi tiết kỹ thuật (Dành cho chuyên môn)";
 
     els.modelsGrid.innerHTML = "";
     const summaryLines = [`[ScamCure] Kết quả sơ bộ: ${vm.title}`];
