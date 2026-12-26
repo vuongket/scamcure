@@ -157,11 +157,8 @@
     .tone-alert { background: rgba(185, 28, 28, 0.18); border-color: rgba(248, 113, 113, 0.34); }
     .tone-alert::before { background: #f87171; }
 
-    .verdict-eyebrow {
-      font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #94a3b8;
-    }
     .verdict-title {
-      font-size: 14px; font-weight: 700; color: #f8fafc; margin: 2px 0 8px; line-height: 1.3;
+      font-size: 15px; font-weight: 700; color: #f8fafc; margin: 0 0 10px; line-height: 1.3;
     }
 
     .level-meter {
@@ -178,13 +175,8 @@
     .m-step.active[data-t="uncertain"] .m-lbl { color: #fcd34d; font-weight: 700; }
     .m-step.active[data-t="alert"] .m-lbl { color: #fca5a5; font-weight: 700; }
 
-    .verdict-explain {
-      font-size: 12px; line-height: 1.48; color: #e2e8f0; margin: 0 0 8px;
-    }
-    .guardrail-mini {
-      font-size: 10.8px; line-height: 1.42; color: #cbd5e1;
-      background: rgba(11, 15, 23, 0.55); padding: 6px 8px; border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+    .verdict-sub {
+      font-size: 11.5px; line-height: 1.45; color: #cbd5e1; margin: 2px 0 0;
     }
 
     /* Collapsible Technical Details (Dark) */
@@ -286,20 +278,20 @@
       return {
         tone: "alert",
         title: LABEL_AI_SIGNAL,
-        explain: "Vùng ảnh này có dấu hiệu giống ảnh tạo bằng AI. Hãy bình tĩnh xác minh lại qua người thân trước khi tin tưởng.",
+        sub: "Hãy xác minh lại trước khi tin (không tự kết luận người gửi lừa đảo).",
       };
     }
     if (v === LABEL_UNCERTAIN) {
       return {
         tone: "uncertain",
         title: LABEL_UNCERTAIN,
-        explain: "Vùng ảnh chưa đủ rõ để kết luận (ảnh chụp màn hình thường bị nén). Không nên vội tin chỉ dựa vào kết quả này.",
+        sub: "Tín hiệu chưa rõ — không nên vội tin chỉ dựa vào vùng ảnh này.",
       };
     }
     return {
       tone: "neutral",
       title: LABEL_NO_AI_SIGNAL,
-      explain: "Máy chưa thấy dấu hiệu ảnh AI trên vùng cắt này — nhưng vẫn cần cảnh giác vì ảnh AI mới hoặc ảnh chụp màn hình có thể bị bỏ sót.",
+      sub: "Chưa xác nhận ảnh thật hay giao dịch an toàn — vẫn nên kiểm chứng nếu bất thường.",
     };
   }
 
@@ -511,7 +503,6 @@
 
         resultSlot.innerHTML = `
           <div class="verdict-card tone-${vm.tone}">
-            <div class="verdict-eyebrow">KẾT QUẢ KIỂM TRA</div>
             <div class="verdict-title">${escapeHtml(vm.title)}</div>
 
             <div class="level-meter">
@@ -529,16 +520,15 @@
               </div>
             </div>
 
-            <p class="verdict-explain">${escapeHtml(vm.explain)}</p>
-            <div class="guardrail-mini">
-              Chỉ để tham khảo — <strong>không khẳng định ảnh thật/an toàn</strong> và <strong>không tự kết luận lừa đảo</strong>. Ảnh chụp màn hình có thể làm giảm độ chính xác.
-            </div>
+            <p class="verdict-sub">${escapeHtml(vm.sub)}</p>
           </div>
 
           <details class="tech-details">
-            <summary>Chi tiết kỹ thuật (Dành cho chuyên môn)</summary>
+            <summary>Chi tiết &amp; Giới hạn mô hình</summary>
             <div class="tech-body">
-              <div class="tech-note">Con số đầu ra là <strong>Điểm nghi ngờ</strong>, không phải xác suất (%).</div>
+              <div class="tech-note">
+                Con số bên dưới là <strong>Điểm nghi ngờ</strong> (không phải xác suất %). Kết quả không khẳng định ảnh thật/an toàn và không tự kết luận lừa đảo; ảnh chụp màn hình hoặc từ công cụ AI mới có thể giảm độ chính xác.
+              </div>
               <div class="model-grid">
                 ${modelCardHtml(models.CLIP_LP, "CLIP_LP (Mô hình chính đa nguồn)", true)}
                 ${modelCardHtml(models.UFD, "UFD (Mô hình nền đối chiếu)")}

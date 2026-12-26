@@ -391,7 +391,7 @@
         tone: "alert",
         title: LABEL_AI_SIGNAL,
         explanation:
-          "Bức ảnh này có dấu hiệu giống ảnh tạo bằng AI. Ông bà khoan vội tin hay chuyển tiền — hãy gọi lại cho người quen bằng số điện thoại cũ để xác minh.",
+          "Hãy xác minh lại qua người thân trước khi tin (kết quả này không tự kết luận lừa đảo).",
         guidance: [
           "Khoan chuyển tiền, không đọc mã OTP hay chụp giấy tờ cá nhân gửi qua mạng.",
           "Gọi lại trực tiếp bằng số điện thoại cũ đã lưu trong máy để hỏi rõ.",
@@ -404,7 +404,7 @@
         tone: "uncertain",
         title: LABEL_UNCERTAIN,
         explanation:
-          "Bức ảnh này chưa đủ rõ để máy kết luận (thường do ảnh bị mờ, nén khi gửi qua mạng xã hội). Ông bà không nên vội tin mà hãy hỏi thêm người thân.",
+          "Tín hiệu chưa rõ — không nên vội tin chỉ dựa vào bức ảnh này.",
         guidance: [
           "Chưa vội tin tưởng hay làm theo yêu cầu đi kèm bức ảnh này.",
           "Nếu có thể, hãy nhờ người gửi cung cấp ảnh gốc rõ nét hơn.",
@@ -416,7 +416,7 @@
       tone: "neutral",
       title: LABEL_NO_AI_SIGNAL,
       explanation:
-        "Máy hiện chưa thấy dấu hiệu ảnh AI trên bức ảnh này — nhưng ông bà vẫn cần cẩn thận, vì ảnh AI đời mới vẫn có thể qua mặt được máy.",
+        "Chưa xác nhận ảnh thật hay giao dịch an toàn — vẫn nên kiểm chứng nếu thấy bất thường.",
       guidance: [
         "Vẫn giữ cảnh giác nếu người gửi giục chuyển tiền gấp, vay mượn bất thường hoặc hù dọa.",
         "Gọi xác minh trực tiếp qua số điện thoại quen thuộc trước khi làm theo.",
@@ -536,7 +536,7 @@
       els.guidanceList.appendChild(li);
     }
 
-    els.techSummaryLabel.textContent = "Chi tiết kỹ thuật (Dành cho chuyên môn)";
+    els.techSummaryLabel.textContent = "Chi tiết kỹ thuật & Giới hạn mô hình";
 
     els.modelsGrid.innerHTML = "";
     const summaryLines = [`[ScamCure] Kết quả sơ bộ: ${vm.title}`];

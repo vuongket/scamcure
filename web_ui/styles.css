@@ -1288,10 +1288,25 @@ kbd {
   color: var(--text-secondary);
 }
 
+.verdict-bottom-row {
+  margin-top: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
 .verdict-explanation {
-  margin: 0.9rem 0 0;
-  font-size: 0.98rem;
-  line-height: 1.6;
+  margin: 0;
+  flex: 1 1 260px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.verdict-copy-btn {
+  flex-shrink: 0;
 }
 
 .guardrail-compact {

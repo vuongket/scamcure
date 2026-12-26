@@ -335,17 +335,14 @@
 
             <!-- Result Stack -->
             <div id="state-result" class="result-stack hidden" aria-live="polite">
-              <!-- Core Verdict Card (Grandparent-Friendly Visual 3-Level Signal) -->
+              <!-- Core Verdict Card (Ultra-Clean Visual 3-Level Signal) -->
               <article id="verdict-card" class="card verdict-card tone-neutral">
                 <div class="verdict-top">
                   <div id="verdict-icon" class="verdict-icon-wrap tone-neutral" aria-hidden="true"></div>
-                  <div class="verdict-heading-group">
-                    <span class="eyebrow">KẾT QUẢ KIỂM TRA</span>
-                    <h2 id="verdict-title" class="verdict-title">—</h2>
-                  </div>
+                  <h2 id="verdict-title" class="verdict-title">—</h2>
                 </div>
 
-                <!-- Intuitive 3-Level Visual Signal Bar (No jargon, no % probability) -->
+                <!-- Intuitive 3-Level Visual Signal Bar -->
                 <div class="level-meter" role="img" aria-label="Thang 3 mức tín hiệu kiểm tra">
                   <div id="meter-step-neutral" class="meter-step" data-tone="neutral">
                     <span class="meter-bar"></span>
@@ -361,20 +358,14 @@
                   </div>
                 </div>
 
-                <p id="verdict-plain-explanation" class="verdict-explanation"></p>
-
-                <!-- Crisp 1-line Mandatory Both-Way Guardrail -->
-                <div class="guardrail-compact">
-                  <span>Lưu ý: Kết quả chỉ để tham khảo — <strong>không khẳng định ảnh thật / giao dịch an toàn</strong> và cũng <strong>không tự kết luận lừa đảo</strong>.</span>
-                </div>
-
-                <div class="verdict-footer-actions">
-                  <button type="button" id="btn-copy-summary" class="btn-secondary btn-sm">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <div class="verdict-bottom-row">
+                  <p id="verdict-plain-explanation" class="verdict-explanation"></p>
+                  <button type="button" id="btn-copy-summary" class="btn-secondary btn-sm verdict-copy-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <rect x="9" y="9" width="13" height="13" rx="2" />
                       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                     </svg>
-                    <span>Sao chép gửi người thân</span>
+                    <span>Sao chép</span>
                   </button>
                 </div>
                 <p id="action-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
@@ -400,10 +391,10 @@
                 </div>
               </div>
 
-              <!-- Smooth Click-to-Reveal 2: Technical Details & Social Media Compression Diagnostic -->
+              <!-- Smooth Click-to-Reveal 2: Technical Details & Limitations -->
               <div id="tech-details" class="card smooth-accordion accordion-card">
                 <button type="button" class="smooth-trigger accordion-summary" aria-expanded="false">
-                  <span id="tech-summary-label">Chi tiết kỹ thuật (Dành cho chuyên môn)</span>
+                  <span id="tech-summary-label">Chi tiết kỹ thuật &amp; Giới hạn mô hình</span>
                   <svg class="summary-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="6 9 12 15 18 9" />
                   </svg>
@@ -412,7 +403,7 @@
                   <div class="smooth-panel-inner">
                     <div class="accordion-body">
                       <p class="tech-score-note">
-                        Con số đầu ra bên dưới là <strong>Điểm nghi ngờ (score)</strong> đối chiếu theo ngưỡng khóa, <strong>không phải xác suất phần trăm (%)</strong>.
+                        Con số bên dưới là <strong>Điểm nghi ngờ (score)</strong>, <strong>không phải xác suất (%)</strong>. Kết quả chỉ mang tính tham khảo — không khẳng định ảnh thật / giao dịch an toàn và không tự kết luận lừa đảo.
                       </p>
                       <div id="models-grid" class="models-grid"></div>
                       <div id="latency-bar" class="latency-bar"></div>
