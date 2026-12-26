@@ -20,7 +20,7 @@
   <!-- Frosted Glass Header -->
   <header class="site-header">
     <div class="container header-inner">
-      <div class="brand">
+      <div class="brand" id="brand-home">
         <img
           src="./logo-light.png"
           alt="ScamCure — Think twice, Scan once"
@@ -63,6 +63,7 @@
           type="button"
           id="btn-api-status"
           class="status-pill status-checking"
+          data-dev-only
           aria-expanded="false"
           aria-controls="api-settings-panel"
           title="Kết nối máy chủ"
@@ -107,6 +108,7 @@
         <a
           id="link-gradio-backup"
           class="btn-ghost"
+          data-dev-only
           href="/"
           title="Mở bản kỹ thuật Gradio"
         >
@@ -116,7 +118,7 @@
     </div>
 
     <!-- Animated API Settings Drawer -->
-    <div id="api-settings-panel" class="drawer-shell" aria-hidden="true">
+    <div id="api-settings-panel" class="drawer-shell" data-dev-only aria-hidden="true">
       <div class="drawer-inner">
         <div class="api-panel" role="region" aria-label="Cấu hình máy chủ">
           <div class="container">
@@ -320,7 +322,7 @@
               <p id="error-message" class="state-desc"></p>
               <div class="error-actions">
                 <button type="button" id="btn-retry-analyze" class="btn-primary">Thử lại</button>
-                <button type="button" id="btn-open-settings-from-error" class="btn-secondary">
+                <button type="button" id="btn-open-settings-from-error" class="btn-secondary" data-dev-only>
                   Cài đặt máy chủ
                 </button>
               </div>

@@ -331,10 +331,15 @@ body {
 }
 
 .brand-logo {
-  height: 46px;
+  height: 50px;
   width: auto;
   display: block;
   object-fit: contain;
+}
+
+/* Dev-only controls (server URL, status, Gradio link) stay hidden for end users */
+html:not(.dev-mode) [data-dev-only] {
+  display: none !important;
 }
 
 .brand-logo-dark {

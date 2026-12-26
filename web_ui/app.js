@@ -12,6 +12,7 @@
   const STORAGE_API_KEY = "scamcure_web_api_base";
   const STORAGE_FONT_KEY = "scamcure_web_large_text";
   const STORAGE_THEME_KEY = "scamcure_web_dark_theme";
+  const STORAGE_DEV_KEY = "scamcure_dev_mode";
 
   const MODEL_META = {
     CLIP_LP: { title: "CLIP_LP (Đa nguồn)", role: "Mô hình chính", experimental: true },
@@ -254,6 +255,11 @@
     document.documentElement.classList.toggle("large-text", enabled);
     els.btnFontToggle.setAttribute("aria-pressed", String(enabled));
     localStorage.setItem(STORAGE_FONT_KEY, enabled ? "1" : "0");
+  }
+
+  function applyDevMode(enabled) {
+    document.documentElement.classList.toggle("dev-mode", enabled);
+    localStorage.setItem(STORAGE_DEV_KEY, enabled ? "1" : "0");
   }
 
   function applyDarkTheme(enabled) {
@@ -715,6 +721,26 @@
 
   // --- Events ---
   function bindEvents() {
+    // Hidden dev mode: open with ?dev=1 or click the logo 5 times quickly (server URL, status, Gradio link)
+    const urlDev = new URLSearchParams(window.location.search).get("dev");
+    if (urlDev === "1") localStorage.setItem(STORAGE_DEV_KEY, "1");
+    if (urlDev === "0") localStorage.setItem(STORAGE_DEV_KEY, "0");
+    applyDevMode(localStorage.getItem(STORAGE_DEV_KEY) === "1");
+    let brandClicks = 0;
+    let brandTimer = null;
+    const brandHome = document.getElementById("brand-home");
+    if (brandHome) {
+      brandHome.addEventListener("click", () => {
+        brandClicks += 1;
+        clearTimeout(brandTimer);
+        brandTimer = setTimeout(() => (brandClicks = 0), 1800);
+        if (brandClicks >= 5) {
+          brandClicks = 0;
+          applyDevMode(!document.documentElement.classList.contains("dev-mode"));
+        }
+      });
+    }
+
     applyDarkTheme(localStorage.getItem(STORAGE_THEME_KEY) === "1");
     els.btnThemeToggle.addEventListener("click", () => {
       applyDarkTheme(!document.documentElement.classList.contains("dark"));

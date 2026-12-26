@@ -10,6 +10,10 @@ const openGradioLink = document.getElementById("open-gradio-link");
 const lastSessionBox = document.getElementById("last-session-box");
 const lastSessionContent = document.getElementById("last-session-content");
 const clearSessionBtn = document.getElementById("clear-session-btn");
+const userMsg = document.getElementById("user-msg");
+const brandLogo = document.getElementById("brand-logo");
+
+let devMode = false;
 
 function normalizeUrl(raw) {
   return (
@@ -28,6 +32,22 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function showUserMessage(text) {
+  if (!text) {
+    userMsg.classList.add("hidden");
+    userMsg.textContent = "";
+    return;
+  }
+  userMsg.textContent = text;
+  userMsg.classList.remove("hidden");
+}
+
+function setDevMode(enabled) {
+  devMode = enabled;
+  document.body.classList.toggle("dev-mode", enabled);
+  chrome.storage.local.set({ scamcureDevMode: enabled });
+}
+
 function checkApiHealth(targetUrl) {
   healthPill.className = "status-pill";
   healthPill.textContent = "Kết nối...";
@@ -43,20 +63,25 @@ function checkApiHealth(targetUrl) {
         healthStatus.className = "status-text status-err";
         healthStatus.textContent =
           (resp && resp.error) || "Không kết nối được máy chủ ScamCure.";
-        serverDetails.open = true;
+        showUserMessage("Chưa kết nối được máy chủ ScamCure. Vui lòng thử lại sau.");
+        if (devMode) serverDetails.open = true;
         return;
       }
-      const nModels = Object.keys(resp.health.active_models || {}).length;
+      showUserMessage("");
       healthPill.className = "status-pill ok";
-      healthPill.textContent = nModels ? `Sẵn sàng (${nModels})` : "Sẵn sàng";
+      healthPill.textContent = "Sẵn sàng";
       healthStatus.className = "status-text status-ok";
-      healthStatus.textContent = `Đã kết nối (${resp.pingMs} ms) · Không lưu ảnh`;
+      const nModels = Object.keys(resp.health.active_models || {}).length;
+      healthStatus.textContent = `Đã kết nối (${resp.pingMs} ms) · ${nModels} mô hình · Không lưu ảnh`;
     }
   );
 }
 
 async function initPopup() {
-  const stored = await chrome.storage.local.get(["scamcureApiUrl"]);
+  const stored = await chrome.storage.local.get(["scamcureApiUrl", "scamcureDevMode"]);
+  devMode = Boolean(stored.scamcureDevMode);
+  document.body.classList.toggle("dev-mode", devMode);
+
   const currentUrl = normalizeUrl(stored.scamcureApiUrl || DEFAULT_API_URL);
   urlInput.value = currentUrl;
   openGradioLink.href = `${currentUrl}/ui/`;
@@ -74,6 +99,20 @@ async function initPopup() {
     }
   }
 }
+
+// Hidden developer mode: click the logo 5 times quickly to reveal / hide the server settings
+let logoClicks = 0;
+let logoTimer = null;
+brandLogo.addEventListener("click", () => {
+  logoClicks += 1;
+  clearTimeout(logoTimer);
+  logoTimer = setTimeout(() => (logoClicks = 0), 1800);
+  if (logoClicks >= 5) {
+    logoClicks = 0;
+    setDevMode(!devMode);
+    if (devMode) serverDetails.open = true;
+  }
+});
 
 saveCheckBtn.addEventListener("click", async () => {
   const cleaned = normalizeUrl(urlInput.value);
@@ -97,10 +136,7 @@ startCropBtn.addEventListener("click", async () => {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !tab.id || !tab.url || /^(chrome|edge|about|chrome-extension):/i.test(tab.url)) {
-    serverDetails.open = true;
-    healthStatus.className = "status-text status-err";
-    healthStatus.textContent =
-      "Hãy mở một trang web bình thường (http/https) để khoanh vùng ảnh.";
+    showUserMessage("Hãy mở một trang web bình thường (http/https) để khoanh vùng ảnh.");
     return;
   }
 
@@ -111,9 +147,12 @@ startCropBtn.addEventListener("click", async () => {
     });
     window.close();
   } catch (err) {
-    serverDetails.open = true;
-    healthStatus.className = "status-text status-err";
-    healthStatus.textContent = `Không mở được khung chọn vùng: ${err.message || err}`;
+    showUserMessage("Không mở được khung chọn vùng trên trang này.");
+    if (devMode) {
+      serverDetails.open = true;
+      healthStatus.className = "status-text status-err";
+      healthStatus.textContent = `Lỗi: ${err.message || err}`;
+    }
   }
 });
 
