@@ -3,7 +3,12 @@
   "name": "ScamCure — Kiểm Tra Dấu Hiệu Ảnh Tĩnh AI (Prototype)",
   "short_name": "ScamCure",
   "version": "0.2.0",
-  "description": "Prototype khoanh vùng ảnh trên trang hiện tại, xem trước ảnh crop và gửi kiểm tra dấu hiệu ảnh AI (UFD vs NPR) không lưu ảnh.",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "description": "Prototype khoanh vùng ảnh trên trang hiện tại, xem trước ảnh crop và gửi kiểm tra dấu hiệu ảnh AI không lưu ảnh.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -19,6 +24,11 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "ScamCure — Khoanh vùng kiểm tra dấu hiệu ảnh AI"
+    "default_title": "ScamCure — Khoanh vùng kiểm tra dấu hiệu ảnh AI",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
   }
 }

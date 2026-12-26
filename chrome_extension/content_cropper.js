@@ -84,9 +84,9 @@
     .brand-row { display: flex; align-items: center; gap: 8px; }
     .brand-badge {
       width: 28px; height: 28px; border-radius: 8px;
-      background: linear-gradient(180deg, #1676b8 0%, #0e5a94 100%);
-      color: #fff; display: inline-flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 8px rgba(15, 98, 165, 0.45);
+      background: #182338; border: 1px solid rgba(249, 115, 22, 0.4);
+      color: #f97316; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(249, 115, 22, 0.25);
     }
     .panel-title { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; color: #f8fafc; }
     .close-btn {
@@ -319,7 +319,7 @@
     };
   }
 
-  const SHIELD_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"/><path d="M9.2 12.2L11.1 14.1L15.2 9.9" stroke-linecap="round"/></svg>`;
+  const SHIELD_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="5.5" r="2.5"/><path d="M15.5 8v7a5.5 5.5 0 0 1-11 0v-2.5l3 2.5"/><line x1="13" y1="6.8" x2="9.5" y2="9.2"/><circle cx="10" cy="14.5" r="1.5" fill="currentColor" stroke="none"/></svg>`;
   const CLOSE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
 
   function startSelectionMode() {

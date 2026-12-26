@@ -25,26 +25,13 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: linear-gradient(180deg, #1676b8 0%, #0e5a94 100%);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(15, 98, 165, 0.45);
-}
-
-.title {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #f8fafc;
+.brand-logo {
+  height: 38px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .status-pill {

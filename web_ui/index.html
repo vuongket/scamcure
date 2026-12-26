@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ScamCure — Kiểm tra dấu hiệu ảnh AI</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -20,24 +21,16 @@
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.6 12 21.8C16.3 20.6 19.5 16.4 19.5 11.6V5.8L12 2.5Z"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M9.2 12.2L11.1 14.1L15.2 9.9"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </div>
-        <span class="brand-name">ScamCure</span>
+        <img
+          src="./logo-light.png"
+          alt="ScamCure — Think twice, Scan once"
+          class="brand-logo brand-logo-light"
+        />
+        <img
+          src="./logo-dark.png"
+          alt="ScamCure — Think twice, Scan once"
+          class="brand-logo brand-logo-dark"
+        />
       </div>
 
       <!-- Sliding Pill Tab Switcher -->
@@ -446,11 +439,11 @@
         <p class="stage-sub">Bấm vào đúng mục bên dưới để xem ngay 4 việc cần làm.</p>
 
         <div class="recovery-accordion-stack">
-          <!-- 1. Mất tiền -->
-          <div class="card smooth-accordion recovery-item">
+          <!-- 1. Mất tiền (Coral-Rose) -->
+          <div class="card smooth-accordion recovery-item tone-item-rose">
             <button type="button" class="smooth-trigger recovery-summary" aria-expanded="false">
-              <span class="recovery-badge" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <span class="recovery-badge badge-rose" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="2" y="5" width="20" height="14" rx="3" />
                   <line x1="2" y1="10" x2="22" y2="10" />
                 </svg>
@@ -488,11 +481,11 @@
             </div>
           </div>
 
-          <!-- 2. Mất tài khoản -->
-          <div class="card smooth-accordion recovery-item">
+          <!-- 2. Mất tài khoản (Warm Amber-Orange) -->
+          <div class="card smooth-accordion recovery-item tone-item-amber">
             <button type="button" class="smooth-trigger recovery-summary" aria-expanded="false">
-              <span class="recovery-badge" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <span class="recovery-badge badge-amber" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="11" width="18" height="11" rx="2" />
                   <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
@@ -527,11 +520,11 @@
             </div>
           </div>
 
-          <!-- 3. Lộ thông tin cá nhân -->
-          <div class="card smooth-accordion recovery-item">
+          <!-- 3. Lộ thông tin cá nhân (Crisp Violet-Purple) -->
+          <div class="card smooth-accordion recovery-item tone-item-violet">
             <button type="button" class="smooth-trigger recovery-summary" aria-expanded="false">
-              <span class="recovery-badge" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <span class="recovery-badge badge-violet" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                   <circle cx="12" cy="7" r="4" />
                 </svg>

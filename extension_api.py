@@ -315,6 +315,9 @@ def register_web_ui_routes(
         "index.html": ("text/html; charset=utf-8", ui_root / "index.html"),
         "styles.css": ("text/css; charset=utf-8", ui_root / "styles.css"),
         "app.js": ("application/javascript; charset=utf-8", ui_root / "app.js"),
+        "logo-light.png": ("image/png", ui_root / "logo-light.png"),
+        "logo-dark.png": ("image/png", ui_root / "logo-dark.png"),
+        "favicon.png": ("image/png", ui_root / "favicon.png"),
     }
 
     async def _ui_redirect(_request: Request) -> RedirectResponse:
