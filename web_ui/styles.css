@@ -97,24 +97,32 @@ html.dark {
 
 html.dark .ambient-bg {
   background:
-    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 70%),
-    radial-gradient(ellipse 45% 35% at 85% 5%, rgba(99, 102, 241, 0.1), transparent 65%),
-    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(ellipse 68% 44% at 46% -8%, rgba(56, 189, 248, 0.17), transparent 68%),
+    radial-gradient(ellipse 42% 34% at 84% 6%, rgba(249, 115, 22, 0.1), transparent 65%),
+    radial-gradient(ellipse 40% 30% at 14% 12%, rgba(99, 102, 241, 0.09), transparent 65%),
+    radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
 }
 
 html.dark .site-header {
-  background: rgba(11, 15, 23, 0.78);
+  background: linear-gradient(180deg, rgba(16, 33, 60, 0.94) 0%, rgba(12, 24, 44, 0.9) 100%);
+  border-bottom-color: rgba(56, 189, 248, 0.22);
+  box-shadow: 0 4px 24px -8px rgba(2, 132, 199, 0.28);
 }
 
 html.dark .mode-tabs {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.06);
+  background: rgba(7, 14, 28, 0.55);
+  border-color: rgba(56, 189, 248, 0.18);
 }
 
 html.dark .tab-glider {
-  background: #1d2638;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, #1b4172 0%, #143259 100%);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html.dark .mode-tab.active {
+  color: #e0f2fe;
 }
 
 html.dark .stage-title {
@@ -128,29 +136,47 @@ html.dark .hero-kicker {
 }
 
 html.dark .upload-bezel {
-  background: rgba(18, 24, 38, 0.72);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.14) 0%, rgba(18, 28, 46, 0.85) 48%, rgba(249, 115, 22, 0.12) 100%);
+  border-color: rgba(56, 189, 248, 0.26);
+  box-shadow:
+    0 0 56px -18px rgba(56, 189, 248, 0.25),
+    0 24px 54px -16px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 html.dark .drop-zone {
-  background: linear-gradient(180deg, #131b2b 0%, #0f1624 100%);
-  border-color: rgba(255, 255, 255, 0.07);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.12) 0%, transparent 58%),
+    linear-gradient(180deg, #131e32 0%, #0e1626 100%);
+  border-color: rgba(56, 189, 248, 0.18);
 }
 
 html.dark .drop-zone:hover,
 html.dark .drop-zone.drag-over {
-  border-color: rgba(56, 189, 248, 0.45);
-  background: linear-gradient(180deg, #162236 0%, #111c2e 100%);
-  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.2) 0%, transparent 62%),
+    linear-gradient(180deg, #162640 0%, #101b2f 100%);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.22);
 }
 
 html.dark .vf-corner {
-  border-color: rgba(56, 189, 248, 0.28);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+html.dark .vf-tr,
+html.dark .vf-bl {
+  border-color: rgba(251, 146, 60, 0.45);
 }
 
 html.dark .drop-zone:hover .vf-corner,
 html.dark .drop-zone.drag-over .vf-corner {
-  border-color: rgba(56, 189, 248, 0.8);
+  border-color: rgba(56, 189, 248, 0.92);
+}
+
+html.dark .drop-zone:hover .vf-tr,
+html.dark .drop-zone:hover .vf-bl {
+  border-color: rgba(251, 146, 60, 0.92);
 }
 
 html.dark kbd {
@@ -304,12 +330,13 @@ body {
   padding: 0 1.25rem;
 }
 
-/* Frosted Glass Header */
+/* Frosted Glass Ocean-Tinted Header */
 .site-header {
-  background: rgba(255, 255, 255, 0.76);
+  background: linear-gradient(180deg, rgba(232, 244, 255, 0.92) 0%, rgba(244, 249, 255, 0.88) 100%);
   backdrop-filter: saturate(180%) blur(16px);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid rgba(15, 98, 165, 0.16);
+  box-shadow: 0 2px 14px -6px rgba(15, 98, 165, 0.14);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -805,14 +832,16 @@ input:focus-visible {
 }
 
 .kicker-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 }
 
 .kicker-dot-amber {
-  background: #d97706;
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
 }
 
 .stage-title {
@@ -827,27 +856,45 @@ input:focus-visible {
   color: transparent;
 }
 
+.title-accent {
+  background: linear-gradient(95deg, #0f62a5 0%, #0284c7 52%, #ea580c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html.dark .title-accent {
+  background: linear-gradient(95deg, #38bdf8 0%, #60a5fa 50%, #fb923c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .stage-sub {
   margin: -0.8rem 0 1.45rem;
   color: var(--text-secondary);
   font-size: 0.92rem;
 }
 
-/* Outer Bezel + Inner Drop Stage (Apple / Linear Hardware Feel) */
+/* Outer Bezel + Luminous Interactive Drop Stage */
 .upload-bezel {
   padding: 8px;
   border-radius: 26px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: linear-gradient(145deg, rgba(15, 98, 165, 0.1) 0%, rgba(255, 255, 255, 0.85) 50%, rgba(249, 115, 22, 0.08) 100%);
+  border: 1px solid rgba(15, 98, 165, 0.16);
   box-shadow: var(--shadow-bezel);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .drop-zone {
   position: relative;
+  overflow: hidden;
   padding: 2.65rem 1.5rem 2.15rem;
   border-radius: 19px;
-  background: linear-gradient(180deg, #ffffff 0%, #fafcff 100%);
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.07) 0%, transparent 58%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border: 1px dashed rgba(15, 98, 165, 0.22);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -858,21 +905,45 @@ input:focus-visible {
 
 .drop-zone:hover,
 .drop-zone.drag-over {
-  border-color: rgba(15, 98, 165, 0.35);
-  background: linear-gradient(180deg, #ffffff 0%, #f1f8fe 100%);
-  box-shadow: inset 0 0 0 1px rgba(15, 98, 165, 0.12);
+  border-color: rgba(15, 98, 165, 0.48);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.12) 0%, transparent 62%),
+    linear-gradient(180deg, #ffffff 0%, #eff7ff 100%);
+  box-shadow: inset 0 0 0 1px rgba(15, 98, 165, 0.14);
 }
 
-/* Delicate Viewfinder Corners */
+/* Delicate Hover Scan Sheen */
+.drop-ambient-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(56, 189, 248, 0.14) 50%, transparent 100%);
+  transform: translateY(-100%);
+  transition: opacity 0.25s ease;
+}
+
+.drop-zone:hover .drop-ambient-scan,
+.drop-zone.drag-over .drop-ambient-scan {
+  opacity: 1;
+  animation: scanSweep 2.4s ease-in-out infinite;
+}
+
+/* Dual-Accent Viewfinder Corners (Ocean Blue + Brand Orange) */
 .vf-corner {
   position: absolute;
-  width: 16px;
-  height: 16px;
-  border-color: rgba(15, 98, 165, 0.22);
+  width: 18px;
+  height: 18px;
+  border-color: rgba(15, 98, 165, 0.32);
   border-style: solid;
   border-width: 0;
   transition: border-color 0.22s ease, transform 0.25s var(--ease-spring);
   pointer-events: none;
+}
+
+.vf-tr,
+.vf-bl {
+  border-color: rgba(249, 115, 22, 0.35);
 }
 
 .vf-tl { top: 14px; left: 14px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 6px; }
@@ -882,7 +953,12 @@ input:focus-visible {
 
 .drop-zone:hover .vf-corner,
 .drop-zone.drag-over .vf-corner {
-  border-color: rgba(15, 98, 165, 0.65);
+  border-color: rgba(15, 98, 165, 0.78);
+}
+
+.drop-zone:hover .vf-tr,
+.drop-zone:hover .vf-bl {
+  border-color: rgba(249, 115, 22, 0.85);
 }
 
 .drop-zone:hover .vf-tl { transform: translate(-2px, -2px); }
@@ -890,16 +966,67 @@ input:focus-visible {
 .drop-zone:hover .vf-bl { transform: translate(-2px, 2px); }
 .drop-zone:hover .vf-br { transform: translate(2px, 2px); }
 
-.drop-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
+/* Floating Multi-Layer Upload Icon Badge */
+.drop-icon-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: floatSoft 3.8s ease-in-out infinite;
+}
+
+@keyframes floatSoft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.drop-icon-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(249, 115, 22, 0.08) 65%, transparent 100%);
+  transform: scale(1.14);
+}
+
+.drop-icon {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgba(15, 98, 165, 0.14) 0%, rgba(56, 189, 248, 0.2) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: var(--accent);
+  box-shadow: 0 8px 20px -6px rgba(15, 98, 165, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s var(--ease-spring);
+}
+
+.drop-zone:hover .drop-icon {
+  transform: scale(1.06);
+}
+
+.drop-icon-spark {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 3px 10px rgba(249, 115, 22, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html.dark .drop-icon-spark {
+  border-color: #131e32;
 }
 
 .drop-sub {

@@ -165,9 +165,9 @@
             <span>Xử lý tạm trên RAM · Không lưu ảnh</span>
           </div>
 
-          <h1 class="stage-title">Kiểm tra dấu hiệu ảnh AI</h1>
+          <h1 class="stage-title">Kiểm tra dấu hiệu <span class="title-accent">ảnh AI</span></h1>
 
-          <!-- Outer Bezel Frame (Linear / Apple surface depth) -->
+          <!-- Outer Bezel Frame (Luminous Interactive Scanner Stage) -->
           <div class="upload-bezel">
             <div
               id="drop-zone"
@@ -188,13 +188,22 @@
               <span class="vf-corner vf-tr" aria-hidden="true"></span>
               <span class="vf-corner vf-bl" aria-hidden="true"></span>
               <span class="vf-corner vf-br" aria-hidden="true"></span>
+              <span class="drop-ambient-scan" aria-hidden="true"></span>
 
-              <div class="drop-icon" aria-hidden="true">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="3" width="18" height="18" rx="4" />
-                  <circle cx="9" cy="9" r="1.5" />
-                  <path d="M21 15l-4.5-4.5a2 2 0 0 0-2.8 0L6 18" />
-                </svg>
+              <div class="drop-icon-wrap" aria-hidden="true">
+                <span class="drop-icon-ring"></span>
+                <div class="drop-icon">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="4" />
+                    <circle cx="9" cy="9" r="1.5" />
+                    <path d="M21 15l-4.5-4.5a2 2 0 0 0-2.8 0L6 18" />
+                  </svg>
+                </div>
+                <span class="drop-icon-spark">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
+                  </svg>
+                </span>
               </div>
 
               <button type="button" id="btn-pick-file" class="btn-primary btn-lg">
